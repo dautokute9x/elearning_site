@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { HttpError } from './errors.js';
 import { LANGS } from './settings.js';
 import { getItem } from './study.js';
@@ -67,7 +66,7 @@ export function createItem(db, userId, body, now) {
   const dup = db.prepare('SELECT id FROM items WHERE (owner_id IS NULL OR owner_id = ?) AND language = ? AND term = ? AND COALESCE(reading, \'\') = ? AND meaning_vi = ?')
     .get(userId, body.language, f.term, f.reading ?? '', f.meaning_vi);
   if (dup) throw new HttpError(409, 'Đã có mục cùng từ, cách đọc và nghĩa trong sổ', 'duplicate');
-  const id = randomUUID();
+  const id = crypto.randomUUID();
   const cols = Object.keys(TEXT_FIELDS);
   db.prepare(`INSERT INTO items (id, owner_id, language, kind, ${cols.join(', ')}, source_type, version, created_at, updated_at)
     VALUES (?, ?, ?, 'vocab', ${cols.map(() => '?').join(', ')}, 'user', 1, ?, ?)`)

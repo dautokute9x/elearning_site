@@ -3,12 +3,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
-import { openDb, tx } from './db.js';
+import { openDb } from './db.js';
+import { tx } from './schema.js';
+import { appRoutes, findRoute } from './routes.js';
 import { HttpError } from './errors.js';
-import { readSettings, validateSettings } from './settings.js';
-import * as study from './study.js';
-import * as stats from './stats.js';
-import * as items from './items.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const SESSION_DAYS = 30;
@@ -123,64 +121,18 @@ export function createApp({ dbPath = ':memory:', now = Date.now, allowRegistrati
       return { body: { ok: true }, headers: { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0` } };
     }, { public: true }],
 
-    ['GET', '/api/settings', ({ user }) => readSettings(db, user.id)],
-    ['PUT', '/api/settings', ({ user, body }) => {
-      const s = validateSettings(body, readSettings(db, user.id));
-      db.prepare('INSERT INTO settings (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(user.id, JSON.stringify(s), now());
-      return s;
-    }],
-
-    ['GET', '/api/dashboard', ({ user }) => stats.dashboard(db, user.id, now())],
-    ['GET', '/api/progress', ({ user }) => stats.progress(db, user.id, now())],
-    ['GET', '/api/planner', ({ user }) => stats.planner(db, user.id, now())],
-    ['GET', '/api/lessons', ({ user, query }) => stats.lessonsFor(db, user.id, query.language)],
-    ['GET', '/api/mistakes', ({ user, query }) => stats.listMistakes(db, user.id, query)],
-
-    ['GET', '/api/plan/preview', ({ user, query }) => {
-      const minutes = Number(query.minutes);
-      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) throw new HttpError(400, 'Thời lượng phải từ 1 đến 180 phút');
-      if (!['ja', 'en', 'zh', 'mix'].includes(query.language)) throw new HttpError(400, 'Ngôn ngữ không hợp lệ');
-      const mode = ['plan', 'review', 'practice'].includes(query.mode) ? query.mode : 'plan';
-      const { summary, est_minutes, steps } = study.buildQueue(db, user.id, { mode, language: query.language, minutes }, now());
-      return { summary, est_minutes, steps: steps.length };
-    }],
-    ['POST', '/api/sessions', ({ user, body }) => ({ status: 201, body: study.createSession(db, user.id, body, now()) })],
-    ['GET', '/api/sessions/current', ({ user }) => ({ session: study.currentSession(db, user.id) })],
-    ['GET', /^\/api\/sessions\/(?<id>[0-9a-f-]{36})$/, ({ user, params }) => study.sessionView(db, user.id, params.id, now())],
-    ['POST', /^\/api\/sessions\/(?<id>[0-9a-f-]{36})\/steps\/(?<i>\d+)\/answer$/, ({ user, params, body }) => study.answerStep(db, user.id, params.id, +params.i, body, now())],
-    ['POST', /^\/api\/sessions\/(?<id>[0-9a-f-]{36})\/steps\/(?<i>\d+)\/reveal$/, ({ user, params }) => study.revealStep(db, user.id, params.id, +params.i)],
-    ['POST', /^\/api\/sessions\/(?<id>[0-9a-f-]{36})\/steps\/(?<i>\d+)\/advance$/, ({ user, params }) => study.advanceIntro(db, user.id, params.id, +params.i, now())],
-    ['POST', /^\/api\/sessions\/(?<id>[0-9a-f-]{36})\/status$/, ({ user, params, body }) => study.setStatus(db, user.id, params.id, body.status, now())],
-    ['PUT', /^\/api\/sessions\/(?<id>[0-9a-f-]{36})\/time$/, ({ user, params, body }) => study.updateTime(db, user.id, params.id, body.active_seconds, now())],
-    ['POST', /^\/api\/attempts\/(?<id>[0-9a-f-]{36})\/rating$/, ({ user, params, body }) => study.adjustRating(db, user.id, params.id, body.rating)],
-
-    ['GET', '/api/items', ({ user, query }) => items.listItems(db, user.id, query)],
-    ['GET', '/api/topics', ({ user }) => items.topics(db, user.id)],
-    ['POST', '/api/items', ({ user, body }) => ({ status: 201, body: items.createItem(db, user.id, body, now()) })],
-    ['GET', /^\/api\/items\/(?<id>[\w-]{1,64})$/, ({ user, params }) => items.itemDetail(db, user.id, params.id)],
-    ['PUT', /^\/api\/items\/(?<id>[\w-]{1,64})$/, ({ user, params, body }) => items.updateItem(db, user.id, params.id, body, now())],
-    ['PUT', /^\/api\/items\/(?<id>[\w-]{1,64})\/note$/, ({ user, params, body }) => items.setNote(db, user.id, params.id, body.note, now())],
-    ['PUT', /^\/api\/items\/(?<id>[\w-]{1,64})\/queue$/, ({ user, params, body }) => items.setQueued(db, user.id, params.id, body.queued, now())],
-
-    // Xóa tiến độ học (giữ tài khoản, cài đặt, học liệu và ghi chú). Cần gõ đúng câu xác nhận.
-    ['POST', '/api/account/reset-progress', ({ user, body }) => {
-      if (body.confirm !== 'XÓA TIẾN ĐỘ') throw new HttpError(400, 'Hãy gõ chính xác "XÓA TIẾN ĐỘ" để xác nhận');
-      for (const t of ['review_events', 'mistakes', 'attempts', 'cards', 'study_sessions']) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(user.id);
-      db.prepare('UPDATE user_items SET queued_at = NULL WHERE user_id = ?').run(user.id);
-      return { ok: true };
-    }],
+    ...appRoutes(db, now),
   ];
 
   async function handleApi(req, res, url) {
-    const route = routes.find(([m, p]) => m === req.method && (typeof p === 'string' ? p === url.pathname : p.test(url.pathname)));
+    const route = findRoute(routes, req.method, url.pathname);
     if (!route) throw new HttpError(404, 'Không tìm thấy');
-    const [method, pattern, handler, opts = {}] = route;
+    const { method, handler, opts, params } = route;
     // Chống CSRF: yêu cầu thay đổi dữ liệu phải là JSON (form của trang khác không gửi được kiểu này nếu không qua CORS).
     if (method !== 'GET' && !String(req.headers['content-type'] ?? '').startsWith('application/json')) throw new HttpError(415, 'Yêu cầu phải gửi dạng application/json');
     const user = currentUser(req);
     if (!opts.public && !user) throw new HttpError(401, 'Cần đăng nhập');
     const body = method === 'GET' ? {} : await readJson(req);
-    const params = typeof pattern === 'string' ? {} : pattern.exec(url.pathname).groups ?? {};
     const query = Object.fromEntries(url.searchParams);
     const ctx = { user, params, query, body, req };
     const out = method === 'GET' ? handler(ctx) : tx(db, () => handler(ctx));

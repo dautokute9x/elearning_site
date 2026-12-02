@@ -162,3 +162,5 @@ dl.fields dd { margin: 0; overflow-wrap: anywhere; }
 .skip-link:focus { left: 8px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .hero .card.soft, .hero .card.soft p { color: var(--ink); }
+.demo-banner { background: var(--warn-bg); color: var(--ink); border-bottom: 1px solid #EBD89A; padding: 8px 16px; font-size: .86rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demo-banner button { font: inherit; min-height: 36px; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--bad); background: var(--surface); color: var(--bad); cursor: pointer; }

@@ -1,0 +1,7 @@
+# Bản thử giao diện: trang tĩnh, dữ liệu lưu trong trình duyệt (không có máy chủ, không đồng bộ).
+[build]
+  command = "npm run build:demo"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

@@ -6,7 +6,7 @@ Website học ngoại ngữ cá nhân (Nhật · Anh · Trung), giải thích b�
 
 ## Chạy
 
-Cần Node.js ≥ 22.9 (dùng `node:sqlite` có sẵn). Không có gói phụ thuộc ngoài, không cần `npm install`.
+Cần Node.js ≥ 22.9 (dùng `node:sqlite` có sẵn). Máy chủ không có gói phụ thuộc ngoài; `npm install` chỉ cần cho bản thử Netlify (sql.js).
 
 ```bash
 npm start
@@ -22,6 +22,16 @@ Biến môi trường (xem `.env.example`, tự đọc từ `.env` nếu có): `
 
 Để mở từ điện thoại trong cùng mạng: `HOST=0.0.0.0 npm start` rồi vào `http://<IP máy>:3000`. Khi đưa lên Internet cần chạy sau HTTPS và đặt `COOKIE_SECURE=1`.
 
+## Bản thử trên Netlify (chỉ để xem giao diện)
+
+`netlify.toml` dựng một **trang tĩnh** vào `dist/` (`npm run build:demo`). Bản này chạy chính logic học/lịch ôn của máy chủ ngay trong trình duyệt (SQLite WebAssembly qua sql.js), dữ liệu lưu trong localStorage:
+
+- Không có tài khoản, **không đồng bộ** giữa điện thoại và máy tính (không đạt tiêu chí 8 của đặc tả).
+- Xóa dữ liệu trình duyệt / chế độ ẩn danh là mất tiến độ. Có nút "Xóa dữ liệu bản thử" ở đầu trang.
+- Bản đầy đủ có tài khoản vẫn là `npm start` (cần máy chủ Node có ổ đĩa bền).
+
+Triển khai: Netlify → Add new site → Import from GitHub → chọn repo và nhánh. Lệnh build và thư mục `dist` đã có sẵn trong `netlify.toml`.
+
 **Sao lưu tạm thời** (trước khi có chức năng xuất JSON ở bước 3): dừng máy chủ rồi sao chép `data/academy.db` (cùng `academy.db-wal` nếu có).
 
 ## Cấu trúc
@@ -30,7 +40,9 @@ Biến môi trường (xem `.env.example`, tự đọc từ `.env` nếu có): `
 server/
   index.js     khởi động máy chủ
   app.js       HTTP, xác thực (scrypt + cookie HttpOnly), định tuyến API, phục vụ tệp tĩnh
-  db.js        SQLite, migration (PRAGMA user_version), nạp dữ liệu mẫu
+  db.js        mở SQLite (node:sqlite)
+  schema.js    migration (PRAGMA user_version), nạp dữ liệu mẫu — dùng chung với bản thử
+  routes.js    các API học tập — dùng chung với bản thử
   seed.js      dữ liệu mẫu tự biên soạn: 20 mục Nhật, 10 Anh, 10 Trung, 4 bài
   srs.js       thuật toán lịch ôn bước 0–7, quy tắc "ước tính nhớ được"
   time.js      múi giờ, "ngày học" (bắt đầu 04:00 giờ địa phương)
@@ -39,6 +51,8 @@ server/
   items.js     sổ từ: tìm/lọc/phân trang, thêm/sửa, ghi chú, hàng học mới
   settings.js  cài đặt và giá trị mặc định
 public/        giao diện một trang (HTML/CSS/JS thuần, không bước build)
+demo/          lớp chạy API trong trình duyệt cho bản thử Netlify
+scripts/       build-demo.js
 test/          node:test — lịch ôn, múi giờ, API end-to-end với đồng hồ giả lập
 ```
 

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { HttpError } from './errors.js';
 import { schedule, RATINGS, SCHEDULER } from './srs.js';
 import { learningDay, addDays, dayStartUtc } from './time.js';
@@ -305,7 +304,7 @@ function applyReview(db, userId, card, attemptId, rating, now, tz, day, activate
   db.prepare('UPDATE cards SET step = ?, due_at = ?, state = ?, lapses = lapses + ?, reps = reps + 1, updated_at = ? WHERE id = ?')
     .run(s.step, s.dueAt, s.step >= 4 ? 'review' : 'learning', rating === 'again' ? 1 : 0, now, card.id);
   db.prepare(`INSERT INTO review_events (id, user_id, card_id, attempt_id, rating, prev_step, new_step, prev_due_at, new_due_at, scheduler, learning_day, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(randomUUID(), userId, card.id, attemptId, rating, card.step, s.step, activated ? null : card.due_at, s.dueAt, SCHEDULER, day, now);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), userId, card.id, attemptId, rating, card.step, s.step, activated ? null : card.due_at, s.dueAt, SCHEDULER, day, now);
   return { step: s.step, due_at: s.dueAt };
 }
 
@@ -321,7 +320,7 @@ function updateMistake(db, userId, q, attemptId, wrong, responseText, day, now) 
     if (!m) {
       db.prepare(`INSERT INTO mistakes (id, user_id, question_key, item_id, skill, category, prompt, context, last_response, correct_answer, wrong_count, status, last_attempt_id, last_practiced_at, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'new', ?, ?, ?, ?)`)
-        .run(randomUUID(), userId, q.key, q.item?.id ?? null, q.skill, q.category, q.prompt, q.context?.text ?? null, responseText, correctAnswer, attemptId, now, now, now);
+        .run(crypto.randomUUID(), userId, q.key, q.item?.id ?? null, q.skill, q.category, q.prompt, q.context?.text ?? null, responseText, correctAnswer, attemptId, now, now, now);
     } else {
       db.prepare(`UPDATE mistakes SET wrong_count = wrong_count + 1, correct_count = 0, correct_days = '[]', status = 'practicing',
         reopened = CASE WHEN status = 'improved' THEN 1 ELSE reopened END, last_response = ?, correct_answer = ?, last_attempt_id = ?, last_practiced_at = ?, updated_at = ? WHERE id = ?`)
@@ -402,7 +401,7 @@ export function answerStep(db, userId, sessionId, index, body, now) {
   if (rating) {
     kind = kindFor(sess, step, card, now);
     if (kind === 'activate') {
-      const id = randomUUID();
+      const id = crypto.randomUUID();
       db.prepare('INSERT INTO cards (id, user_id, item_id, skill, step, due_at, scheduler, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)')
         .run(id, userId, q.item.id, q.skill, now, SCHEDULER, now, now);
       card = getCard(db, userId, q.item.id, q.skill);
