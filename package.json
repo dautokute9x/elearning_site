@@ -1,0 +1,12 @@
+{
+  "name": "my-language-academy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MY LANGUAGE ACADEMY — website học ngoại ngữ cá nhân (giai đoạn 1: vòng học cốt lõi)",
+  "type": "module",
+  "engines": { "node": ">=22.9" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\""
+  }
+}
