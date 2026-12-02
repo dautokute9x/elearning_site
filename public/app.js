@@ -98,7 +98,7 @@ function speakButton(text, lang) {
   return h('button', {
     class: 'btn ghost sm', type: 'button', title: 'Đọc bằng giọng máy của trình duyệt (không phải audio gốc)',
     onclick: () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = LANG[lang].tts; speechSynthesis.speak(u); },
-  }, '🔊 Giọng máy');
+  }, icon(ICONS.speaker), 'Giọng máy');
 }
 function sourceBadge(sourceType) {
   return sourceType === 'sample' ? h('span', { class: 'badge warn', title: 'Dữ liệu minh họa tự biên soạn, không phải nội dung giáo trình' }, 'Mẫu tự biên soạn')
@@ -144,7 +144,7 @@ function previewText(p, mode) {
   for (const l of s.lessons) parts.push(`bài “${l.title}” (${l.questions} câu${l.remaining_after ? `, còn ${l.remaining_after} câu cho phiên sau` : ''})`);
   if (s.queued_items) parts.push(`${s.queued_items} từ bạn đã chọn học`);
   if (s.practice) parts.push(`${s.practice} lỗi sai`);
-  let text = `Phiên này: ${parts.join(' · ')}. Khoảng ${p.est_minutes} phút.`;
+  let text = `Phiên này: ${parts.join('; ')}. Khoảng ${p.est_minutes} phút.`;
   if (s.new_items) text += ` Từ mới: ${s.new_items}.`;
   if (s.reviews_left) text += ` Còn ${s.reviews_left} thẻ đến hạn chưa xếp vào phiên này — tạm dừng từ mới để ưu tiên ôn.`;
   if (s.practice_left) text += ` Còn ${s.practice_left} lỗi cho lần sau.`;
@@ -158,6 +158,7 @@ const ICONS = {
   book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
   mistake: 'M12 3l9 16H3zM12 10v4M12 17v.5',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  speaker: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
 };
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.append(p); return s; };
 const NAV = [
@@ -255,7 +256,7 @@ function pageLogin() {
   status, h('div', { class: 'stack' }, submit, toggle));
   return h('section', null,
     h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'M'), h('span', null, 'My Language Academy')),
-    h('h1', null, 'Học Nhật · Anh · Trung mỗi ngày'),
+    h('h1', null, 'Học Nhật, Anh và Trung mỗi ngày'),
     h('p', { class: 'muted' }, 'Website học cá nhân: tiến độ, lịch ôn và sổ lỗi sai được lưu trên máy chủ theo tài khoản của bạn.'),
     form,
     !state.registrationOpen && h('p', { class: 'hint' }, 'Đăng ký tài khoản mới đang tắt trên máy chủ này (chỉ mở khi chưa có tài khoản nào hoặc khi đặt ALLOW_REGISTRATION=1).'));
@@ -288,13 +289,13 @@ async function pageDashboard() {
     h('p', null, `Gợi ý hôm nay: ${LANG[d.suggested_language].name} (theo tỷ trọng tuần). Bạn có thể đổi.`),
     h('p', { class: 'small' }, 'Ngôn ngữ'), lp.el,
     h('p', { class: 'small' }, 'Thời lượng'), dp.el,
-    h('div', { class: 'card soft' }, previewEl),
+    h('div', { class: 'preview' }, previewEl),
     h('button', { class: 'btn big block', type: 'button', onclick: () => startSession({ mode: 'plan', language: lang, minutes }, statusEl) }, 'Bắt đầu học'),
     statusEl);
 
   const cont = d.open_session && h('div', { class: 'card' },
     h('div', { class: 'spread' },
-      h('div', null, h('h2', null, 'Tiếp tục bài đang dở'), h('p', { class: 'muted' }, `${LANG[d.open_session.language]?.name ?? ''} · đã làm ${d.open_session.position}/${d.open_session.total} bước`)),
+      h('div', null, h('h2', null, 'Tiếp tục bài đang dở'), h('p', { class: 'muted' }, `${LANG[d.open_session.language]?.name ?? ''}, đã làm ${d.open_session.position}/${d.open_session.total} bước`)),
       h('a', { class: 'btn', href: `#/session/${d.open_session.id}` }, 'Tiếp tục')));
 
   const exam = d.exam && h('div', { class: 'card soft' }, d.exam.past
@@ -317,9 +318,9 @@ async function pageDashboard() {
       h('div', { class: 'spread' }, h('h3', null, LANG[l].name), h('a', { href: `#/lang/${l}`, class: 'small' }, 'Mở')),
       h('p', null, `Trong sổ: ${x.library} mục`, x.library_sample ? ` (${x.library_sample} mục mẫu)` : ''),
       l === 'ja' && h('p', { class: 'muted small' }, `Mục tiêu quản lý: 8.000 từ — hiện có ${x.library} mục trong sổ. Đây là dung lượng mục tiêu, không phải số từ đã có hay đã nhớ.`),
-      h('p', null, `Đã tiếp xúc: ${x.touched} · Đang học (có thẻ ôn): ${x.learning}`),
-      h('p', { class: 'small' }, 'Ước tính nhớ được: ', rec.length ? rec.map(([k, n]) => `${SKILL[k] ?? k} ${n}`).join(' · ') : 'chưa có'),
-      h('p', { class: 'small muted' }, `Đến hạn: ${d.due.by_language[l].due_now} · Tổng thẻ: ${d.due.by_language[l].cards}`));
+      h('p', null, `Đã tiếp xúc: ${x.touched}, Đang học (có thẻ ôn): ${x.learning}`),
+      h('p', { class: 'small' }, 'Ước tính nhớ được: ', rec.length ? rec.map(([k, n]) => `${SKILL[k] ?? k} ${n}`).join(', ') : 'chưa có'),
+      h('p', { class: 'small muted' }, `Đến hạn: ${d.due.by_language[l].due_now}, Tổng thẻ: ${d.due.by_language[l].cards}`));
   }));
 
   const weak = h('div', { class: 'card' }, h('h2', null, 'Điểm cần luyện'),
@@ -330,7 +331,7 @@ async function pageDashboard() {
     h('a', { href: '#/mistakes' }, 'Mở sổ lỗi sai'));
 
   return h('section', null,
-    h('div', { class: 'spread' }, h('h1', null, 'Hôm nay'), h('span', { class: 'muted small' }, `Ngày học ${fmtDay(d.today)} · ${s.timezone}`)),
+    h('div', { class: 'spread' }, h('h1', null, 'Hôm nay'), h('span', { class: 'muted small' }, `Ngày học ${fmtDay(d.today)} (${s.timezone})`)),
     d.is_rest_day && h('p', { class: 'card soft' }, 'Hôm nay là ngày nghỉ theo kế hoạch của bạn. Học thêm nếu bạn muốn — không có áp lực.'),
     exam, cont, hero, stats, week, langs, weak,
     h('p', { class: 'hint' }, `“Ước tính nhớ được”: ${d.recall_rule}`));
@@ -342,7 +343,7 @@ function weekBars(days) {
   return h('div', null,
     h('div', { class: 'bars week', role: 'img', 'aria-label': days.map((x, i) => `${WEEKDAYS[i]}: ${x.minutes} phút`).join(', ') },
       days.map((x) => { const b = h('div', { class: x.minutes ? 'bar' : 'bar zero', title: `${fmtDay(x.day)}: ${x.minutes} phút` }); b.style.height = `${Math.max(2, (x.minutes / max) * 100)}%`; return b; })),
-    h('div', { class: 'bar-labels week', 'aria-hidden': 'true' }, days.map((x, i) => h('div', null, `${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][i]}${rest.includes(i) ? '·nghỉ' : ''}`, h('br'), `${x.minutes}′`))));
+    h('div', { class: 'bar-labels week', 'aria-hidden': 'true' }, days.map((x, i) => h('div', null, `${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][i]}${rest.includes(i) ? ' nghỉ' : ''}`, h('br'), `${x.minutes}′`))));
 }
 
 // ---------- Phiên học ----------
@@ -383,7 +384,7 @@ async function pageSession([, sid]) {
   const s0 = view.session;
   const timer = view.step ? makeTimer(sid, s0, (active, mode) => {
     timerEl.textContent = `${mmss(active)} / ${mmss(view.session.budget_seconds)}`;
-    timerNote.textContent = { running: '', paused: ' · đang tạm dừng', hidden: ' · tab ẩn, không tính giờ', idle: ' · không thao tác 2 phút, tạm ngừng tính giờ' }[mode];
+    timerNote.textContent = !view.step ? '' : { running: '', paused: ' (đang tạm dừng)', hidden: ' (tab ẩn, không tính giờ)', idle: ' (không thao tác 2 phút, tạm ngừng tính giờ)' }[mode];
     if (!budgetShown && active >= view.session.budget_seconds) {
       budgetShown = true;
       budgetNote.replaceChildren(h('div', { class: 'card soft' }, h('p', null, `Đã đủ ${Math.round(view.session.budget_seconds / 60)} phút bạn chọn. Bạn có thể kết thúc ngay (tiến độ đã lưu) hoặc học tiếp phần còn lại.`), h('button', { class: 'btn secondary sm', type: 'button', onclick: endEarly }, 'Kết thúc phiên')));
@@ -418,8 +419,8 @@ async function pageSession([, sid]) {
     const modeName = s.mode === 'practice' ? 'Luyện lại lỗi sai' : s.mode === 'review' ? 'Ôn theo lịch' : 'Học';
     return h('div', { class: 'session-head' },
       h('div', { class: 'spread' },
-        h('strong', null, `${modeName} · ${LANG[s.language]?.name ?? ''}`),
-        h('span', null, `Bước ${Math.min(s.position + 1, s.total)}/${s.total} · `, timerEl, timerNote)),
+        h('strong', null, `${modeName}: ${LANG[s.language]?.name ?? ''}`),
+        h('span', { class: 'row' }, h('span', null, `Bước ${Math.min(s.position + 1, s.total)}/${s.total}`), h('span', null, timerEl, timerNote))),
       bar,
       view.step && h('div', { class: 'row', style: null },
         h('button', { class: 'btn ghost sm', type: 'button', onclick: togglePause }, s.status === 'paused' ? 'Tiếp tục' : 'Tạm dừng'),
@@ -551,7 +552,7 @@ async function pageSession([, sid]) {
     const q = step.question;
     const scheduleLine = h('p', { class: 'small' });
     const setSchedule = (sch) => {
-      if (res.kind === 'official' && sch) scheduleLine.textContent = `Lịch ôn: bước ${sch.step} · lần ôn tới ${fmtDue(sch.due_at)}.`;
+      if (res.kind === 'official' && sch) scheduleLine.textContent = `Lịch ôn: bước ${sch.step}, lần ôn tới ${fmtDue(sch.due_at)}.`;
       else if (res.kind === 'practice') scheduleLine.textContent = `Luyện thêm: không đổi hạn ôn${res.card ? ` (hạn hiện tại ${fmtDue(res.card.due_at)})` : ''}.`;
       else scheduleLine.textContent = 'Không tính vào lịch ôn.';
     };
@@ -597,7 +598,7 @@ async function pageSession([, sid]) {
     const label = { completed: 'Hoàn thành phiên', ended_early: 'Đã kết thúc sớm' }[s.status] ?? 'Phiên đã dừng';
     return h('div', null, h('div', { class: 'card hero' }, h('h2', null, label), h('p', null, `Thời gian học thực tế: ${Math.round(s.active_seconds / 60)} phút (chỉ tính lúc đang thao tác, tab hiển thị).`)),
       h('div', { class: 'grid' }, stat(st.correct, 'câu đúng'), stat(st.wrong, 'câu sai'), stat(st.skipped, 'câu bỏ qua'), stat(st.self, 'câu tự đánh giá / tự viết'), stat(st.activated, 'thẻ ôn mới được kích hoạt')),
-      h('p', { class: 'small muted' }, `${st.official} lượt chính thức (tính lịch ôn) · ${st.practice} lượt luyện thêm.`),
+      h('p', { class: 'small muted' }, `${st.official} lượt chính thức (tính lịch ôn), ${st.practice} lượt luyện thêm.`),
       view.next && h('div', { class: 'card soft' }, h('p', null, `Gợi ý lần sau: hiện có ${view.next.due_now} thẻ đến hạn; đến hết ngày học mai có ${view.next.due_by_tomorrow} thẻ cần ôn.`)),
       h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/' }, 'Về Hôm nay'), st.wrong > 0 && h('a', { class: 'btn secondary', href: '#/mistakes' }, 'Xem sổ lỗi sai')));
   }
@@ -641,7 +642,7 @@ async function pageLanguage([, l]) {
     h('div', { class: 'card' }, h('h2', null, 'Bài học'),
       lessons.length ? h('ul', { class: 'list' }, lessons.map((x) => h('li', null, h('div', { class: 'li' },
         h('div', { class: 'spread' }, h('strong', null, x.title), h('span', { class: `badge ${ST[x.status][1]}` }, ST[x.status][0])),
-        h('p', { class: 'small muted' }, `${x.level ?? ''} · khoảng ${x.est_minutes} phút · ${x.done}/${x.questions} câu đã làm `, sourceBadge(x.source_type))))))
+        h('p', { class: 'small muted' }, `${x.level ? x.level + '. ' : ''}Khoảng ${x.est_minutes} phút, ${x.done}/${x.questions} câu đã làm. `, sourceBadge(x.source_type))))))
         : h('p', { class: 'muted' }, 'Chưa có bài học cho ngôn ngữ này.'),
       h('p', { class: 'hint' }, 'Phiên học tự chọn bài theo thứ tự và thời gian bạn có; bài dài được chia, phần còn lại học ở phiên sau.')),
     h('div', { class: 'card' }, h('h2', null, 'Các phần của học viện'),
@@ -662,7 +663,7 @@ async function pageReview() {
       dp.el,
       h('div', { class: 'row' }, ['ja', 'en', 'zh'].map((l) => h('button', { class: 'btn secondary', type: 'button', disabled: !d.due.by_language[l].due_now, onclick: () => start(l) }, `${LANG[l].name} (${d.due.by_language[l].due_now})`)),
         h('button', { class: 'btn', type: 'button', disabled: !d.due.due_now, onclick: () => start('mix') }, `Ôn hỗn hợp (${d.due.due_now})`)), statusEl),
-    h('div', { class: 'card' }, h('h2', null, '7 ngày tới'), h('ul', { class: 'list' }, p.forecast.map((f, i) => h('li', null, h('div', { class: 'li spread' }, h('span', null, i === 0 ? `Hôm nay (${fmtDay(f.day)})` : `${WEEKDAYS[(new Date(f.day + 'T00:00:00Z').getUTCDay() + 6) % 7]} ${fmtDay(f.day)}`, f.rest ? ' · ngày nghỉ' : ''), h('span', null, `${f.due} thẻ`)))))),
+    h('div', { class: 'card' }, h('h2', null, '7 ngày tới'), h('ul', { class: 'list' }, p.forecast.map((f, i) => h('li', null, h('div', { class: 'li spread' }, h('span', null, i === 0 ? `Hôm nay (${fmtDay(f.day)})` : `${WEEKDAYS[(new Date(f.day + 'T00:00:00Z').getUTCDay() + 6) % 7]} ${fmtDay(f.day)}`, f.rest ? ', ngày nghỉ' : ''), h('span', null, `${f.due} thẻ`)))))),
     h('div', { class: 'card soft' }, h('p', null, 'Muốn luyện lại câu đã sai? '), h('a', { href: '#/mistakes' }, 'Mở sổ lỗi sai')),
     h('details', { class: 'card' }, h('summary', null, 'Quy tắc lịch ôn đang dùng'),
       h('ul', { class: 'small' },
@@ -699,12 +700,12 @@ async function pageNotebook(_, query) {
     h('div', { class: 'spread' }, h('h1', null, 'Sổ từ'), h('a', { class: 'btn', href: '#/notebook/new' }, '+ Thêm từ')),
     h('p', { class: 'muted small' }, 'Lưu vào sổ không tạo lịch ôn. Thẻ ôn chỉ được tạo khi bạn học từ đó trong một phiên.'),
     form,
-    h('p', { class: 'small' }, `${res.total} mục · trang ${res.page}/${pages}`),
+    h('p', { class: 'small' }, `${res.total} mục, trang ${res.page}/${pages}`),
     res.items.length ? h('ul', { class: 'list card' }, res.items.map((i) => h('li', null, h('a', { href: `#/notebook/${i.id}` },
       h('div', { class: 'spread' }, h('span', null, h('strong', { lang: LANG[i.language].tag }, i.term), i.reading ? h('span', { class: 'reading', lang: LANG[i.language].tag }, `  ${i.reading}`) : (i.language !== 'en' && h('span', { class: 'badge coral' }, 'thiếu cách đọc'))), h('span', { class: 'row' }, status(i), sourceBadge(i.source_type))),
-      h('div', { class: 'small muted' }, `${LANG[i.language].short} · ${i.meaning_vi}${i.topic ? ' · ' + i.topic : ''}`)))))
+      h('div', { class: 'small muted' }, `${LANG[i.language].short}: ${i.meaning_vi}${i.topic ? ` (${i.topic})` : ''}`)))))
       : h('p', { class: 'card muted' }, 'Không có mục nào khớp bộ lọc.'),
-    pages > 1 && h('div', { class: 'row' }, res.page > 1 && h('a', { class: 'btn secondary', href: pageLink(res.page - 1) }, '← Trang trước'), res.page < pages && h('a', { class: 'btn secondary', href: pageLink(res.page + 1) }, 'Trang sau →')),
+    pages > 1 && h('div', { class: 'row' }, res.page > 1 && h('a', { class: 'btn secondary', href: pageLink(res.page - 1) }, 'Trang trước'), res.page < pages && h('a', { class: 'btn secondary', href: pageLink(res.page + 1) }, 'Trang sau')),
     notImplemented('Nhập CSV / Excel (.xlsx)', 'Bước 3: ghép cột → kiểm tra dòng lỗi/trùng → xem trước → xác nhận. Cột lõi: language, term, reading, meaning_vi.'));
 }
 
@@ -719,14 +720,14 @@ async function pageItem([, id]) {
     try { await api(`/api/items/${id}/queue`, { method: 'PUT', body: { queued: !d.queued_at } }); render(); } catch (e) { toast(e.message); }
   } }, d.queued_at ? 'Bỏ khỏi hàng học mới' : 'Đưa vào hàng học mới');
   return h('section', null,
-    h('a', { href: '#/notebook', class: 'small' }, '← Sổ từ'),
+    h('a', { href: '#/notebook', class: 'small' }, 'Quay lại sổ từ'),
     h('div', { class: 'row' }, h('h1', { lang: lt, class: 'term' }, i.term), speakButton(i.term, i.language), sourceBadge(i.source_type)),
     h('div', { class: 'card' }, h('dl', { class: 'fields' },
       field(i.language === 'en' ? 'Phiên âm (IPA)' : i.language === 'zh' ? 'Pinyin' : 'Cách đọc', i.reading || (i.language === 'en' ? '' : 'Chưa có — cần bổ sung'), lt),
       field('Nghĩa tiếng Việt', i.meaning_vi), field('Từ loại', i.part_of_speech), field('Chủ đề', i.topic), field('Sắc thái', i.nuance),
       field('Cụm hay gặp', i.collocations, lt), field('Ví dụ', i.example, lt), field('Dịch ví dụ', i.example_vi),
       field('Cấp độ', i.level ? `${i.level}${i.level_scheme ? ` (${i.level_scheme})` : ''}` : 'Chưa có nguồn cấp độ'),
-      field('Nguồn', [i.source_title, i.source_locator].filter(Boolean).join(' · ')), field('Phiên bản nội dung', String(i.version))),
+      field('Nguồn', [i.source_title, i.source_locator].filter(Boolean).join(', ')), field('Phiên bản nội dung', String(i.version))),
     d.editable && h('a', { class: 'btn secondary sm', href: `#/notebook/${id}/edit` }, 'Sửa mục từ')),
     h('div', { class: 'card' }, h('label', { for: 'note' }, 'Ghi chú cá nhân'), note,
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: async () => {
@@ -784,11 +785,11 @@ async function pageMistakes(_, query) {
       h('button', { class: 'btn', type: 'button', onclick: () => practice(null) }, `Luyện các lỗi đang mở (${open.length})`), statusEl),
     list.length ? h('ul', { class: 'list' }, list.map((m) => h('li', null, h('div', { class: 'li card' },
       h('div', { class: 'spread' }, h('span', { class: 'row' }, h('span', { class: 'badge' }, CATEGORY[m.category] ?? m.category), m.term && h('strong', { lang: LANG[m.language]?.tag }, m.term)),
-        h('span', { class: m.status === 'improved' ? 'badge' : 'badge coral' }, MISTAKE_STATUS[m.status], m.reopened ? ' · đã mở lại' : '')),
+        h('span', { class: m.status === 'improved' ? 'badge' : 'badge coral' }, MISTAKE_STATUS[m.status], m.reopened ? ', đã mở lại' : '')),
       h('p', null, m.prompt), m.context && h('p', { class: 'target small', lang: LANG[m.language]?.tag }, m.context),
       h('p', { class: 'small' }, h('strong', null, 'Bạn trả lời: '), m.last_response ?? '—'),
       h('p', { class: 'small' }, h('strong', null, 'Đáp án: '), m.correct_answer ?? '—'),
-      h('p', { class: 'small muted' }, `Sai ${m.wrong_count} lần · đúng ${m.correct_count} lần từ lần sai gần nhất (${m.correct_days.length} ngày) · luyện gần nhất ${m.last_practiced_at ? fmtDue(m.last_practiced_at) : '—'}`),
+      h('p', { class: 'small muted' }, `Sai ${m.wrong_count} lần, đúng ${m.correct_count} lần từ lần sai gần nhất (${m.correct_days.length} ngày), luyện gần nhất ${m.last_practiced_at ? fmtDue(m.last_practiced_at) : '—'}`),
       m.status !== 'improved' && h('button', { class: 'btn secondary sm', type: 'button', onclick: () => practice([m.id]) }, 'Luyện lại lỗi này')))))
       : h('p', { class: 'card muted' }, status === 'open' ? 'Chưa có lỗi sai đang mở.' : 'Không có mục nào.'));
 }
@@ -813,9 +814,9 @@ async function pagePlanner() {
   return h('section', null, h('h1', null, 'Kế hoạch'),
     h('div', { class: 'card' }, h('div', { class: 'spread' }, h('h2', null, 'Thiết lập hiện tại'), h('a', { href: '#/settings', class: 'small' }, 'Sửa trong Cài đặt')),
       h('ul', null,
-        h('li', null, `${s.daily_minutes} phút/ngày · ngày nghỉ: ${s.rest_days.length ? s.rest_days.map((x) => WEEKDAYS[x]).join(', ') : 'không có'}`),
-        h('li', null, `Tỷ trọng tuần: Nhật ${s.weights.ja}% · Anh ${s.weights.en}% · Trung ${s.weights.zh}% (không bắt buộc học cả ba mỗi ngày)`),
-        h('li', null, `Từ mới tối đa mỗi phiên: Nhật ${s.new_per_session.ja} · Anh ${s.new_per_session.en} · Trung ${s.new_per_session.zh} (tự tạm dừng khi còn thẻ đến hạn chưa ôn)`),
+        h('li', null, `${s.daily_minutes} phút/ngày, ngày nghỉ: ${s.rest_days.length ? s.rest_days.map((x) => WEEKDAYS[x]).join(', ') : 'không có'}`),
+        h('li', null, `Tỷ trọng tuần: Nhật ${s.weights.ja}%, Anh ${s.weights.en}%, Trung ${s.weights.zh}% (không bắt buộc học cả ba mỗi ngày)`),
+        h('li', null, `Từ mới tối đa mỗi phiên: Nhật ${s.new_per_session.ja}, Anh ${s.new_per_session.en}, Trung ${s.new_per_session.zh} (tự tạm dừng khi còn thẻ đến hạn chưa ôn)`),
         h('li', null, s.exam_date ? `Ngày thi: ${s.exam_name || ''} ${s.exam_date}` : 'Chưa đặt ngày thi'))),
     h('div', { class: 'card' }, h('h2', null, 'Tuần này'),
       h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'Ngôn ngữ'), h('th', null, 'Mục tiêu tuần'), h('th', null, 'Đã học'))),
@@ -825,7 +826,7 @@ async function pagePlanner() {
     h('div', { class: 'card' }, h('h2', null, 'Lượng ôn'),
       p.due_now ? h('p', null, `Đang có ${p.due_now} thẻ đến hạn (≈ ${p.review_minutes_needed} phút ôn)${p.overdue ? `, trong đó ${p.overdue} thẻ quá hạn từ trước hôm nay` : ''}. Với ${s.daily_minutes} phút/ngày, khoảng ${p.backlog_days} ngày học để ôn hết. Hạn ôn gốc được giữ nguyên để không che giấu phần quá hạn; mỗi phiên chỉ lấy phần vừa thời gian.`)
         : h('p', null, 'Hiện không có thẻ đến hạn.'),
-      h('ul', { class: 'list' }, p.forecast.map((f, i) => h('li', null, h('div', { class: 'li spread' }, h('span', null, i === 0 ? 'Hôm nay' : WEEKDAYS[(new Date(f.day + 'T00:00:00Z').getUTCDay() + 6) % 7], ` ${fmtDay(f.day)}`, f.rest ? ' · nghỉ' : ''), h('span', null, `${f.due} thẻ đến hạn`)))))),
+      h('ul', { class: 'list' }, p.forecast.map((f, i) => h('li', null, h('div', { class: 'li spread' }, h('span', null, i === 0 ? 'Hôm nay' : WEEKDAYS[(new Date(f.day + 'T00:00:00Z').getUTCDay() + 6) % 7], ` ${fmtDay(f.day)}`, f.rest ? ', nghỉ' : ''), h('span', null, `${f.due} thẻ đến hạn`)))))),
     notImplemented('Lịch tháng và tự điều chỉnh kế hoạch theo lịch bận', 'Hiện có: lịch tuần, dự báo 7 ngày và ước tính số ngày xử lý phần đến hạn.'));
 }
 
@@ -848,7 +849,7 @@ async function pageProgress() {
       ratingTotal ? h('ul', null, ['again', 'hard', 'good', 'easy'].map((k) => h('li', null, `${RATING[k][0]}: ${p.self_ratings.find((r) => r.rating === k)?.n ?? 0}`))) : h('p', { class: 'muted' }, 'Chưa có dữ liệu.'),
       h('p', { class: 'small muted' }, `Bài tự viết đã lưu (chưa chấm): ${p.open_written}`)),
     h('div', { class: 'card' }, h('h2', null, 'Ước tính nhớ được'),
-      h('ul', null, ['ja', 'en', 'zh'].map((l) => { const r = Object.entries(p.recall_estimated[l]); return h('li', null, `${LANG[l].name}: ${r.length ? r.map(([k, n]) => `${SKILL[k] ?? k} ${n} mục`).join(' · ') : 'chưa có'}`); })),
+      h('ul', null, ['ja', 'en', 'zh'].map((l) => { const r = Object.entries(p.recall_estimated[l]); return h('li', null, `${LANG[l].name}: ${r.length ? r.map(([k, n]) => `${SKILL[k] ?? k} ${n} mục`).join(', ') : 'chưa có'}`); })),
       h('p', { class: 'hint' }, p.recall_rule)),
     h('div', { class: 'card' }, h('h2', null, 'Sổ lỗi sai'), p.mistakes.length ? h('ul', null, p.mistakes.map((m) => h('li', null, `${MISTAKE_STATUS[m.status]}: ${m.n}`))) : h('p', { class: 'muted' }, 'Chưa có lỗi nào.')),
     h('p', { class: 'hint' }, 'Điểm nội bộ không được quy đổi thành điểm JLPT/HSK chính thức.'));
@@ -891,7 +892,7 @@ async function pageSettings() {
   } },
   h('div', { class: 'card' }, h('h2', null, 'Học tập'),
     h('div', { class: 'form-grid' }, h('div', null, h('label', { for: 's-daily' }, 'Số phút mỗi ngày'), fields.daily), h('div', null, h('label', { for: 's-pref' }, 'Ngôn ngữ ưu tiên'), fields.pref)),
-    h('p', { class: 'hint' }, 'Mặc định đề xuất: 20 phút/ngày; Nhật 70% · Anh 20% · Trung 10%; từ mới mỗi phiên Nhật 5 · Anh 3 · Trung 3.'),
+    h('p', { class: 'hint' }, 'Mặc định đề xuất: 20 phút/ngày; tỷ trọng Nhật 70%, Anh 20%, Trung 10%; từ mới mỗi phiên Nhật 5, Anh 3, Trung 3.'),
     h('fieldset', null, h('legend', null, 'Tỷ trọng theo tuần (%) — tổng phải bằng 100'), h('div', { class: 'form-grid' }, ['ja', 'en', 'zh'].map((l) => h('div', null, h('label', { for: `s-w-${l}` }, LANG[l].name), fields.w[l])))),
     h('fieldset', null, h('legend', null, 'Từ mới tối đa mỗi phiên'), h('div', { class: 'form-grid' }, ['ja', 'en', 'zh'].map((l) => h('div', null, h('label', { for: `s-n-${l}` }, LANG[l].name), fields.n[l])))),
     h('fieldset', null, h('legend', null, 'Ngày nghỉ trong tuần'), h('div', { class: 'form-grid' }, restBoxes))),

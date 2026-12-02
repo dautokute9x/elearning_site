@@ -94,6 +94,12 @@ test/          node:test — lịch ôn, múi giờ, API end-to-end với đồn
 - Phiên âm tiếng Anh: giọng Mỹ, ký hiệu kiểu Cambridge (US). Không gán cấp JLPT/HSK cho dữ liệu mẫu.
 - Đăng ký chỉ mở khi chưa có tài khoản nào.
 
+## Giao diện
+
+Theo bộ quy tắc thiết kế [Hallmark](https://github.com/Nutlope/hallmark) (theme **Hum**, áp dụng cho màn hình ứng dụng, mức *restyle*: giữ bố cục, đổi hệ màu/chữ/nút). Giấy kem có hạt, mực xanh đen, vàng lê cho hành động chính, xanh dương cho liên kết và focus, san hô cho lỗi/cảnh báo, mint cho tăng trưởng. Mọi màu đi qua token ở `:root` trong `public/styles.css`.
+
+Font: Nunito (giấy phép SIL OFL, `public/fonts/OFL-Nunito.txt`), tự lưu trong repo (chỉ subset Latin + tiếng Việt), thay cho Chillax của theme vì Chillax không có dấu tiếng Việt. Chữ Nhật/Trung dùng font hệ thống.
+
 ## Dữ liệu mẫu
 
 Toàn bộ trong `server/seed.js` là **dữ liệu minh họa tự biên soạn**, không phải danh sách từ của 徹底日本語トレーニング hay đề thi thật; hiển thị nhãn "Mẫu tự biên soạn". Bài tiếng Nhật ghi "Luyện N1 (mô phỏng)". Dữ liệu mẫu không tạo tiến độ cho người học.
