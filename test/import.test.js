@@ -42,6 +42,13 @@ test('xem trước: dòng lỗi, trùng trong tệp, thiếu cách đọc, từ 
   assert.throws(() => previewCsv(db, userId, 'term,reading\nx,y'), /Thiếu cột bắt buộc/);
 });
 
+test('so khớp cách đọc bỏ qua dấu cách; cùng nghĩa với mục mẫu thì không nhập trùng', () => {
+  const { db, userId } = setup();
+  const p = previewCsv(db, userId, `${HEAD}\nzh,明天,míng tiān,Ngày mai,,hanngu1:明天,,\nzh,忙,máng,Bận,,hanngu1:忙,,\nzh,明天,míng tiān,Mai (ngày kế tiếp),,,,\n`);
+  assert.equal(p.counts.exists_sample, 2);
+  assert.equal(p.counts.new_sense, 1, 'khác nghĩa vẫn tách riêng, không tự gộp');
+});
+
 test('nhập lại: không nhân đôi, giữ ID và tiến độ; sửa nghĩa thì bỏ nhãn AI; nhập lại không ghi đè nhãn', () => {
   const { db, userId } = setup();
   const v1 = `${HEAD}\nja,印鑑,いんかん,Con dấu,Danh từ,tettei:18:印鑑,ai,tr.18\nja,真珠,しんじゅ,Ngọc trai,Danh từ,tettei:18:真珠,ai,tr.18\n`;

@@ -13,8 +13,11 @@ export const MAX_ROWS = 20000;
 export const MAX_CSV_BYTES = 8 * 1024 * 1024;
 
 const norm = (v) => (v ?? '').normalize('NFKC').trim();
-const keyOf = (r) => [r.language, r.term, r.reading ?? '', r.sense_key || r.meaning_vi].join('\u0001');
-const baseKey = (r) => [r.language, r.term, r.reading ?? ''].join('\u0001');
+// Cách đọc so khớp bỏ qua dấu cách và hoa/thường ("míng tiān" = "míngtiān").
+const readingKey = (v) => (v ?? '').replace(/\s+/g, '').toLowerCase();
+const baseKey = (r) => [r.language, r.term, readingKey(r.reading)].join('\u0001');
+const keyOf = (r) => [baseKey(r), r.sense_key || r.meaning_vi].join('\u0001');
+const exactKey = (r) => [baseKey(r), r.meaning_vi].join('\u0001');
 
 function readRows(text) {
   if (typeof text !== 'string' || !text.trim()) throw new HttpError(400, 'Tệp CSV trống');
@@ -32,9 +35,11 @@ export function analyzeCsv(db, userId, text) {
   const { header, data } = readRows(text);
   const existing = new Map();
   const existingBase = new Set();
+  const existingExact = new Map();
   for (const it of db.prepare('SELECT id, owner_id, language, term, reading, sense_key, meaning_vi, part_of_speech, topic, nuance, collocations, example, example_vi, source_title, source_locator, level, level_scheme, meaning_source FROM items WHERE owner_id IS NULL OR owner_id = ?').all(userId)) {
     const r = { ...it, term: norm(it.term), reading: norm(it.reading) || null };
     existing.set(keyOf(r), it);
+    existingExact.set(exactKey({ ...r, meaning_vi: norm(it.meaning_vi) }), it);
     existingBase.add(baseKey(r));
   }
   const seen = new Set();
@@ -55,7 +60,7 @@ export function analyzeCsv(db, userId, text) {
     let status;
     if (seen.has(key)) status = 'dup_in_file';
     else {
-      const ex = existing.get(key);
+      const ex = existing.get(key) ?? existingExact.get(exactKey(r)); // cùng từ, cách đọc và nghĩa = đã có, dù khác sense_key
       if (ex && ex.owner_id === null) status = 'exists_sample';
       else if (ex) status = UPDATABLE.some((k) => k in r && (r[k] ?? null) !== (ex[k] ?? null)) ? 'update' : 'unchanged';
       else status = existingBase.has(baseKey(r)) ? 'new_sense' : 'new';
