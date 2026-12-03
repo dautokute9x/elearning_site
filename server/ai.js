@@ -109,11 +109,13 @@ async function sendToClaude({ schema, prompt, maxTokens = 1500 }) {
     if (err?.status !== 400) throw err;
     res = await client.messages.create(body);
   }
-  if (res.stop_reason === 'refusal') throw new HttpError(502, 'AI từ chối trả lời yêu cầu này.');
-  if (res.stop_reason === 'max_tokens') throw new HttpError(502, 'Câu trả lời của AI bị cắt giữa chừng. Hãy thử lại với đoạn ngắn hơn.');
+  // Lỗi sau khi API đã trả lời vẫn tốn token: gắn usage để ghi nhận và tính vào hạn mức.
+  const fail = (msg) => Object.assign(new HttpError(502, msg), { usage: res.usage });
+  if (res.stop_reason === 'refusal') throw fail('AI từ chối trả lời yêu cầu này.');
+  if (res.stop_reason === 'max_tokens') throw fail('Câu trả lời của AI bị cắt giữa chừng. Hãy thử lại với đoạn ngắn hơn.');
   const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   let data;
-  try { data = JSON.parse(text); } catch { throw new HttpError(502, 'AI trả về dữ liệu không đọc được.'); }
+  try { data = JSON.parse(text); } catch { throw fail('AI trả về dữ liệu không đọc được.'); }
   return { data, usage: res.usage, model: res.model ?? MODEL };
 }
 
@@ -131,10 +133,12 @@ function validate(kind, d) {
   return d;
 }
 
+// Tính mọi lượt đã tốn token, kể cả lượt lỗi (bị cắt, sai định dạng); lỗi mạng chưa tới API thì không tính.
+const usedOn = (db, userId, day) => db.prepare("SELECT COUNT(*) AS n FROM ai_results WHERE user_id = ? AND learning_day = ? AND (status = 'ok' OR output_tokens > 0)").get(userId, day).n;
+
 function checkQuota(db, userId, now, tz) {
   const day = learningDay(now, tz);
-  const used = db.prepare("SELECT COUNT(*) AS n FROM ai_results WHERE user_id = ? AND learning_day = ? AND status = 'ok'").get(userId, day).n;
-  if (used >= dailyLimit()) throw new HttpError(429, `Đã dùng hết ${dailyLimit()} lượt AI của hôm nay. Bài học và phần ôn vẫn dùng bình thường.`, 'ai_quota');
+  if (usedOn(db, userId, day) >= dailyLimit()) throw new HttpError(429, `Đã dùng hết ${dailyLimit()} lượt AI của hôm nay. Bài học và phần ôn vẫn dùng bình thường.`, 'ai_quota');
   return day;
 }
 
@@ -149,8 +153,7 @@ function record(db, { userId, kind, cacheKey, request, output, status, error, us
 
 export function aiStatus(db, userId, now) {
   const tz = readSettings(db, userId).timezone;
-  const day = learningDay(now, tz);
-  const used = db.prepare("SELECT COUNT(*) AS n FROM ai_results WHERE user_id = ? AND learning_day = ? AND status = 'ok'").get(userId, day).n;
+  const used = usedOn(db, userId, learningDay(now, tz));
   return { configured: isConfigured(), model: MODEL, prompt_version: PROMPT_VERSION, used_today: used, daily_limit: dailyLimit() };
 }
 
@@ -180,13 +183,15 @@ Ví dụ trong sổ: ${item.example ?? '(không có)'}
 
 Nếu nghĩa trong sổ hẹp hoặc chưa chuẩn, hãy nói rõ trong phần summary. Ví dụ phải do bạn tự biên soạn.`;
   const request = { kind: 'explain', item_id: item.id, language: item.language, term: item.term };
+  let sent;
   try {
-    const { data, usage, model } = await send({ schema: EXPLAIN_SCHEMA, prompt });
+    sent = await send({ schema: EXPLAIN_SCHEMA, prompt });
+    const { data, usage, model } = sent;
     const output = validate('explain', data);
     const id = record(db, { userId, kind: 'explain', cacheKey, request, output, status: 'ok', usage, model, day, now });
     return { id, cached: false, output };
   } catch (err) {
-    record(db, { userId, kind: 'explain', cacheKey: null, request, status: 'failed', error: String(err?.message ?? err), day, now });
+    record(db, { userId, kind: 'explain', cacheKey: null, request, status: 'failed', error: String(err?.message ?? err), usage: sent?.usage ?? err?.usage, day, now });
     throw err instanceof HttpError ? err : new HttpError(502, 'Không gọi được AI. Hãy thử lại sau.');
   }
 }
@@ -218,13 +223,15 @@ ${text}
 
 Chỉ sửa những chỗ sai hoặc thiếu tự nhiên; nếu bài đã đúng, để corrections rỗng và nói rõ bài ổn. Mỗi mục corrections.original phải trích đúng nguyên văn một đoạn có trong bài viết. Không thêm tình tiết hay lời hứa mà người học không viết.`;
   const request = { kind: 'feedback', attempt_id: attemptId, chars: text.length };
+  let sent;
   try {
-    const { data, usage, model } = await send({ schema: FEEDBACK_SCHEMA, prompt });
+    sent = await send({ schema: FEEDBACK_SCHEMA, prompt });
+    const { data, usage, model } = sent;
     const output = validate('feedback', data);
     const id = record(db, { userId, kind: 'feedback', cacheKey: null, request, output, status: 'ok', usage, model, day, now });
     return { id, cached: false, output };
   } catch (err) {
-    record(db, { userId, kind: 'feedback', cacheKey: null, request, status: 'failed', error: String(err?.message ?? err), day, now });
+    record(db, { userId, kind: 'feedback', cacheKey: null, request, status: 'failed', error: String(err?.message ?? err), usage: sent?.usage ?? err?.usage, day, now });
     throw err instanceof HttpError ? err : new HttpError(502, 'Không gọi được AI. Bài viết của bạn vẫn được giữ nguyên.');
   }
 }

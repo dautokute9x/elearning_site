@@ -7,6 +7,11 @@ export const PAGE_SIZE = 50;
 export const TEXT_FIELDS = { term: 200, reading: 200, meaning_vi: 500, part_of_speech: 60, topic: 80, nuance: 1000, collocations: 1000, example: 1000, example_vi: 1000, source_title: 200, source_locator: 200 };
 const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
 
+// So khớp trùng dùng chung cho thêm từ và nhập CSV: chuẩn hóa NFKC; cách đọc bỏ qua dấu cách và hoa/thường ("míng tiān" = "míngtiān").
+export const norm = (v) => (v ?? '').normalize('NFKC').trim();
+export const readingKey = (v) => norm(v).replace(/\s+/g, '').toLowerCase();
+export const entryKey = (r) => [r.language, norm(r.term), readingKey(r.reading), norm(r.meaning_vi)].join('\u0001');
+
 export function listItems(db, userId, query) {
   const where = ['(i.owner_id IS NULL OR i.owner_id = ?)'];
   const args = [userId, userId, userId];
@@ -63,8 +68,9 @@ export function createItem(db, userId, body, now) {
   if (!LANGS.includes(body.language)) throw new HttpError(400, 'Ngôn ngữ phải là ja, en hoặc zh');
   const f = cleanItem(body);
   if (!f.term || !f.meaning_vi) throw new HttpError(400, 'Cần nhập từ và nghĩa tiếng Việt');
-  const dup = db.prepare('SELECT id FROM items WHERE (owner_id IS NULL OR owner_id = ?) AND language = ? AND term = ? AND COALESCE(reading, \'\') = ? AND meaning_vi = ?')
-    .get(userId, body.language, f.term, f.reading ?? '', f.meaning_vi);
+  const key = entryKey({ ...f, language: body.language });
+  const dup = db.prepare('SELECT language, term, reading, meaning_vi FROM items WHERE (owner_id IS NULL OR owner_id = ?) AND language = ?')
+    .all(userId, body.language).some((it) => entryKey(it) === key);
   if (dup) throw new HttpError(409, 'Đã có mục cùng từ, cách đọc và nghĩa trong sổ', 'duplicate');
   const id = crypto.randomUUID();
   const cols = Object.keys(TEXT_FIELDS);

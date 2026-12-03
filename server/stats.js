@@ -6,11 +6,14 @@ import { currentSession, EST_MIN } from './study.js';
 const MIN_GRADED_FOR_WEAKNESS = 10;
 
 function recallEstimates(db, userId) {
-  const cards = db.prepare('SELECT c.id, c.item_id, c.skill, c.step, i.language FROM cards c JOIN items i ON i.id = c.item_id WHERE c.user_id = ? AND c.step >= 4').all(userId);
-  const evq = db.prepare('SELECT rating, learning_day FROM review_events WHERE card_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 3');
+  // Một truy vấn cho mọi thẻ, kèm 3 lượt ôn gần nhất của mỗi thẻ (không truy vấn riêng từng thẻ).
+  const cards = db.prepare(`SELECT c.item_id, c.skill, c.step, i.language,
+      (SELECT json_group_array(json_object('rating', rating, 'learning_day', learning_day) ORDER BY created_at DESC, rid DESC)
+        FROM (SELECT rating, learning_day, created_at, rowid AS rid FROM review_events WHERE card_id = c.id ORDER BY created_at DESC, rowid DESC LIMIT 3)) AS events
+    FROM cards c JOIN items i ON i.id = c.item_id WHERE c.user_id = ? AND c.step >= 4`).all(userId);
   const out = Object.fromEntries(LANGS.map((l) => [l, {}]));
   for (const c of cards) {
-    if (!isRecallEstimated(c.step, evq.all(c.id))) continue;
+    if (!isRecallEstimated(c.step, JSON.parse(c.events))) continue;
     (out[c.language][c.skill] ??= new Set()).add(c.item_id);
   }
   for (const l of LANGS) for (const k of Object.keys(out[l])) out[l][k] = out[l][k].size;

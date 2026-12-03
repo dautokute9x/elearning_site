@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
 import { parseCsv, toCsv } from '../server/csv.js';
 import { previewCsv, commitCsv } from '../server/importer.js';
-import { updateItem, listItems } from '../server/items.js';
+import { updateItem, listItems, createItem } from '../server/items.js';
 
 function setup() {
   const db = openDb(':memory:');
@@ -92,4 +92,11 @@ test('quy mô 8.000 dòng: xem trước đúng, không tạo thẻ, tìm kiếm 
   assert.equal(page.total, 8000);
   assert.equal(page.items.length, 50);
   assert.equal(listItems(db, userId, { q: 'テスト語7999' }).items[0].term, 'テスト語7999');
+});
+
+test('thêm từ bằng biểu mẫu dùng cùng quy tắc trùng với nhập CSV', () => {
+  const { db, userId } = setup();
+  createItem(db, userId, { language: 'zh', term: '明天', reading: 'míngtiān', meaning_vi: 'ngày mai (thử)' }, 0);
+  assert.throws(() => createItem(db, userId, { language: 'zh', term: '明天', reading: 'Míng Tiān', meaning_vi: 'ngày mai (thử)' }, 0), (e) => e.code === 'duplicate');
+  assert.doesNotThrow(() => createItem(db, userId, { language: 'zh', term: '明天', reading: 'míngtiān', meaning_vi: 'hôm sau (thử)' }, 0), 'khác nghĩa thì là nghĩa mới');
 });

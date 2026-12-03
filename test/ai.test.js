@@ -69,7 +69,7 @@ test('đầu ra thiếu trường bắt buộc thì không hiển thị, và lư
   await assert.rejects(() => explainItem(db, userId, 'sample-ja-02', NOW, bad), /thiếu trường bắt buộc/);
   const row = db.prepare("SELECT status, output FROM ai_results WHERE kind = 'explain'").get();
   assert.deepEqual([row.status, row.output], ['failed', null]);
-  assert.equal(aiStatus(db, userId, NOW).used_today, 0, 'lượt lỗi không tính vào hạn mức');
+  assert.equal(aiStatus(db, userId, NOW).used_today, 1, 'lượt lỗi đã tốn token vẫn tính vào hạn mức');
 });
 
 test('nhận xét bài viết: giữ nguyên bài, không đổi điểm hay lịch ôn', async () => {
@@ -105,6 +105,7 @@ test('AI lỗi: bài viết vẫn còn, lượt không bị tính là sai', asyn
   assert.equal(a.result, 'self');
   assert.equal(JSON.parse(a.response).text, '対策を講じたいです。');
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ai_results WHERE status = 'failed'").get().n, 1);
+  assert.equal(aiStatus(db, userId, NOW).used_today, 0, 'lỗi mạng chưa tới API thì không tính vào hạn mức');
 });
 
 test('hạn mức ngày và phản hồi của người học', async () => {

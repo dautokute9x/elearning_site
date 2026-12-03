@@ -81,3 +81,17 @@ test('hàng đợi ban đầu không chứa cùng một thẻ hai lần; ôn qu�
   // Phiên mới thay phiên cũ: phiên cũ đánh dấu kết thúc sớm
   assert.equal(db.prepare('SELECT status FROM study_sessions WHERE id = ?').get(sid).status, 'completed');
 });
+
+test('ước tính nhớ được: chỉ xét 3 lượt ôn gần nhất của từng thẻ', async () => {
+  const { dashboard } = await import('../server/stats.js');
+  const { db, userId } = setup();
+  db.exec('PRAGMA foreign_keys = OFF'); // chèn thẳng sự kiện ôn, không dựng lượt trả lời
+  const now = zonedToUtc(2026, 12, 10, 20, 0, TZ);
+  db.prepare("INSERT INTO cards (id, user_id, item_id, skill, step, due_at, scheduler, created_at, updated_at) VALUES ('c1', ?, 'sample-ja-01', 'meaning', 5, ?, 'steps-v1', 0, 0)").run(userId, now + 30 * 86400000);
+  const ev = db.prepare("INSERT INTO review_events (id, user_id, card_id, attempt_id, rating, prev_step, new_step, new_due_at, scheduler, learning_day, created_at) VALUES (?, ?, 'c1', ?, ?, 4, 5, 0, 'steps-v1', ?, ?)");
+  const add = (rating, day, t) => ev.run(randomUUID(), userId, randomUUID(), rating, day, t);
+  add('again', '2026-12-01', 1); add('good', '2026-12-02', 2); add('good', '2026-12-03', 3); add('easy', '2026-12-04', 4);
+  assert.deepEqual(dashboard(db, userId, now).languages.ja.recall_estimated, { meaning: 1 }, 'lượt quên cũ hơn 3 lượt gần nhất không tính');
+  add('again', '2026-12-05', 5);
+  assert.deepEqual(dashboard(db, userId, now).languages.ja.recall_estimated, {}, 'lượt quên mới nhất làm mất ước tính');
+});

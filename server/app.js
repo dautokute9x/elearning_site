@@ -110,6 +110,7 @@ export function createApp({ dbPath = ':memory:', now = Date.now, allowRegistrati
       if (f && f.count >= 10 && f.until > now()) throw new HttpError(429, 'Đăng nhập sai quá nhiều lần. Hãy thử lại sau 15 phút.');
       const u = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
       if (!u || !verifyPassword(String(body.password ?? ''), u.password_hash)) {
+        for (const [k, v] of loginFailures) if (v.until <= now()) loginFailures.delete(k); // không để Map phình mãi
         loginFailures.set(key, { count: (f && f.until > now() ? f.count : 0) + 1, until: now() + 15 * 60000 });
         throw new HttpError(401, 'Email hoặc mật khẩu không đúng');
       }
