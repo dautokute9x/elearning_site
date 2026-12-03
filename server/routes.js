@@ -53,7 +53,7 @@ export function appRoutes(db, now) {
     // Xóa tiến độ học (giữ tài khoản, cài đặt, học liệu và ghi chú). Cần gõ đúng câu xác nhận.
     ['POST', '/api/account/reset-progress', ({ user, body }) => {
       if (body.confirm !== 'XÓA TIẾN ĐỘ') throw new HttpError(400, 'Hãy gõ chính xác "XÓA TIẾN ĐỘ" để xác nhận');
-      for (const t of ['review_events', 'mistakes', 'attempts', 'cards', 'study_sessions']) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(user.id);
+      for (const t of ['review_events', 'mistakes', 'attempts', 'cards', 'study_sessions', 'ai_results']) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(user.id);
       db.prepare('UPDATE user_items SET queued_at = NULL WHERE user_id = ?').run(user.id);
       return { ok: true };
     }],

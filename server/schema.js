@@ -178,6 +178,27 @@ export const MIGRATIONS = [
   `,
   // 2: nguồn của nghĩa tiếng Việt. NULL = theo học liệu/người học; 'ai' = AI soạn, chưa kiểm tra
   `ALTER TABLE items ADD COLUMN meaning_source TEXT CHECK (meaning_source IN ('ai'));`,
+  // 3: kết quả AI. user_id NULL không xảy ra; cache_key khác NULL = giải thích dùng chung (không cá nhân hóa).
+  `
+  CREATE TABLE ai_results (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('explain','feedback')),
+    cache_key TEXT UNIQUE,
+    request TEXT NOT NULL,
+    prompt_version TEXT NOT NULL,
+    model TEXT NOT NULL,
+    output TEXT,
+    status TEXT NOT NULL CHECK (status IN ('ok','failed')),
+    error TEXT,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    rating TEXT CHECK (rating IN ('helpful','not_helpful')),
+    learning_day TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX ai_results_user ON ai_results(user_id, learning_day);
+  `,
 ];
 
 export function tx(db, fn) {

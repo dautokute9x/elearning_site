@@ -6,6 +6,7 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from
 import { openDb } from './db.js';
 import { tx } from './schema.js';
 import { appRoutes, findRoute } from './routes.js';
+import { aiRoutes } from './ai-routes.js';
 import { HttpError } from './errors.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -122,6 +123,8 @@ export function createApp({ dbPath = ':memory:', now = Date.now, allowRegistrati
     }, { public: true }],
 
     ...appRoutes(db, now),
+    // Gọi AI là thao tác chậm và bất đồng bộ: chạy ngoài transaction (ai.js tự ghi từng câu lệnh).
+    ...aiRoutes(db, now).map(([m, p, h]) => [m, p, h, { async: true }]),
   ];
 
   async function handleApi(req, res, url) {
@@ -135,7 +138,7 @@ export function createApp({ dbPath = ':memory:', now = Date.now, allowRegistrati
     const body = method === 'GET' ? {} : await readJson(req, opts.bodyLimit);
     const query = Object.fromEntries(url.searchParams);
     const ctx = { user, params, query, body, req };
-    const out = method === 'GET' ? handler(ctx) : tx(db, () => handler(ctx));
+    const out = opts.async ? await handler(ctx) : method === 'GET' ? handler(ctx) : tx(db, () => handler(ctx));
     if (out && typeof out === 'object' && 'body' in out && ('headers' in out || 'status' in out)) send(res, out.status ?? 200, out.body, out.headers);
     else send(res, 200, out);
   }

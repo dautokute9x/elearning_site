@@ -107,6 +107,58 @@ function download(name, text) {
 }
 const csvCell = (v) => { const t = v == null ? '' : String(v); return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 const toCsv = (rows) => '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+const CONFIDENCE = { high: 'AI tự tin cao', medium: 'AI chưa thật chắc', low: 'AI không chắc' };
+const aiOutBadge = () => h('span', { class: 'badge coral', title: 'Nội dung do AI tạo. Có thể sai; không thay cho giáo trình.' }, 'AI tạo, có thể sai');
+
+// Khung bọc một kết quả AI: nhãn nguồn, mức tự tin, nút báo góp ý chưa phù hợp.
+function aiCard(title, id, confidence, ...body) {
+  const note = h('span', { class: 'small muted' });
+  const flag = h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => {
+    flag.disabled = true;
+    try { await api(`/api/ai/results/${id}/rating`, { method: 'POST', body: { rating: 'not_helpful' } }); note.textContent = 'Đã ghi nhận. Góp ý này không làm đổi điểm hay lịch ôn của bạn.'; }
+    catch (e) { flag.disabled = false; note.textContent = e.message; }
+  } }, 'Góp ý chưa phù hợp');
+  return h('div', { class: 'card soft' },
+    h('div', { class: 'spread' }, h('h3', null, title), h('span', { class: 'row' }, aiOutBadge(), confidence && h('span', { class: 'badge gray' }, CONFIDENCE[confidence] ?? confidence))),
+    body, h('div', { class: 'row' }, flag, note));
+}
+
+// Nút gọi AI: tự xử lý trạng thái chưa cấu hình, hết hạn mức và lỗi mạng.
+function aiButton(label, path, render, { cls = 'btn secondary sm' } = {}) {
+  const out = h('div', { 'aria-live': 'polite' });
+  const btn = h('button', { class: cls, type: 'button', onclick: async () => {
+    btn.disabled = true;
+    out.replaceChildren(h('p', { class: 'muted small' }, 'Đang hỏi AI…'));
+    try {
+      const r = await api(path, { method: 'POST' });
+      out.replaceChildren(...[render(r), r.cached && h('p', { class: 'hint' }, 'Kết quả đã lưu trước đó, không gọi lại AI.')].filter(Boolean));
+    } catch (e) {
+      btn.disabled = false;
+      const hint = e.code === 'ai_unconfigured' ? 'Máy chủ chưa có khóa AI. Mọi phần khác vẫn dùng bình thường.'
+        : e.status === 404 ? 'Bản thử trong trình duyệt không có AI. Hãy chạy bản máy chủ (npm start) với khóa AI.' : null;
+      out.replaceChildren(h('div', { class: 'card warn', role: 'alert' }, h('p', { class: 'error' }, hint ?? e.message), hint && h('p', { class: 'small' }, e.message)));
+    }
+  } }, label);
+  return h('div', null, h('div', { class: 'row' }, btn), out);
+}
+
+const explainView = (r) => aiCard('AI giải thích', r.id, r.output.confidence,
+  h('p', null, r.output.summary),
+  h('p', null, h('strong', null, 'Cách dùng: '), r.output.usage),
+  r.output.examples.length > 0 && h('ul', null, r.output.examples.map((e) => h('li', null, h('span', { class: 'target' }, e.target), h('br'), h('span', { class: 'vi small' }, e.vi)))),
+  r.output.confusable.length > 0 && h('p', { class: 'small' }, h('strong', null, 'Dễ nhầm: '), r.output.confusable.map((c) => `${c.term} — ${c.note}`).join('; ')));
+
+const feedbackView = (r) => aiCard('AI nhận xét bài viết', r.id, r.output.confidence,
+  h('p', null, r.output.overall),
+  h('p', { class: 'small' }, r.output.acceptable ? 'AI cho rằng bài của bạn chấp nhận được.' : 'AI cho rằng bài còn chỗ cần sửa.'),
+  r.output.corrections.length > 0 && h('div', { class: 'table-wrap ai-corrections' }, h('table', null,
+    h('thead', null, h('tr', null, ['Chỗ bạn viết', 'Sửa thành', 'Lý do'].map((x) => h('th', null, x)))),
+    h('tbody', null, r.output.corrections.map((c) => h('tr', null, h('td', { class: 'target' }, c.original), h('td', { class: 'target' }, c.fixed), h('td', null, c.reason)))))),
+  h('p', null, h('strong', null, 'Bản tự nhiên hơn: '), h('span', { class: 'target' }, r.output.natural)),
+  h('p', null, h('strong', null, 'Luyện lại: '), r.output.practice),
+  r.output.uncertain && h('p', { class: 'small muted' }, `AI chưa chắc: ${r.output.uncertain}`),
+  h('p', { class: 'hint' }, 'Nhận xét này không tính vào điểm, không đổi lịch ôn và không tạo lỗi sai.'));
+
 function sourceBadge(sourceType) {
   return sourceType === 'sample' ? h('span', { class: 'badge warn', title: 'Dữ liệu minh họa tự biên soạn, không phải nội dung giáo trình' }, 'Mẫu tự biên soạn')
     : sourceType === 'user' ? h('span', { class: 'badge' }, 'Của tôi') : h('span', { class: 'badge gray' }, sourceType);
@@ -540,7 +592,7 @@ async function pageSession([, sid]) {
         submit({ response: { text: ta.value } }, [save, skipBtn, ta]);
       } }, 'Lưu bài viết');
       area.append(h('label', { for: ta.id }, q.prompt), ta,
-        h('p', { class: 'hint' }, 'Chấm bằng AI: chưa cấu hình. Bài viết được lưu vào lịch sử (bản nháp tự lưu trên trình duyệt này đến khi bạn bấm lưu). Sau khi lưu, bạn xem câu mẫu để tự đối chiếu. Câu này không tính vào lịch ôn.'),
+        h('p', { class: 'hint' }, 'Bài viết được lưu vào lịch sử; bản nháp tự lưu trên trình duyệt này đến khi bạn bấm lưu. Sau khi lưu, bạn xem câu mẫu và có thể nhờ AI nhận xét (nếu máy chủ đã cấu hình khóa AI). Câu này không tính vào lịch ôn.'),
         h('div', { class: 'row' }, save, skipBtn));
     }
 
@@ -577,7 +629,8 @@ async function pageSession([, sid]) {
       if (res.rating === 'again') parts.push(h('p', { class: 'small' }, 'Đã lưu vào sổ lỗi sai.'));
     } else {
       parts.push(h('p', { class: 'result-title' }, 'Đã lưu bài viết'), h('p', { class: 'small muted' }, 'Bài của bạn:'), h('p', { class: 'target', lang: LANG[q.language]?.tag }, res.response?.text ?? ''),
-        res.samples && h('div', null, h('p', null, h('strong', null, 'Câu mẫu (một trong nhiều cách đúng):')), h('ul', null, res.samples.map((x) => h('li', { lang: LANG[q.language]?.tag }, x)))));
+        res.samples && h('div', null, h('p', null, h('strong', null, 'Câu mẫu (một trong nhiều cách đúng):')), h('ul', null, res.samples.map((x) => h('li', { lang: LANG[q.language]?.tag }, x)))),
+        aiButton('Nhờ AI nhận xét bài viết', `/api/ai/attempts/${res.attempt_id}/feedback`, feedbackView));
     }
     if (res.result !== 'skipped') {
       if (res.explanation) parts.push(h('p', null, h('strong', null, 'Giải thích: '), res.explanation));
@@ -745,6 +798,9 @@ async function pageItem([, id]) {
         h('tbody', null, d.cards.map((c) => h('tr', null, h('td', null, SKILL[c.skill] ?? c.skill), h('td', null, `${c.step}/7`), h('td', null, fmtDue(c.due_at)), h('td', null, String(c.lapses)), h('td', null, c.recall_estimated ? 'Có' : 'Chưa'))))))
         : h('p', { class: 'muted' }, d.queued_at ? 'Đã đưa vào hàng học mới. Thẻ ôn sẽ được tạo khi bạn trả lời lần đầu trong phiên học.' : 'Chưa có thẻ ôn — mục này mới chỉ được lưu trong sổ.'),
       queueBtn),
+    h('div', { class: 'card' }, h('h2', null, 'Hỏi AI'),
+      h('p', { class: 'small muted' }, 'AI giải thích nghĩa, sắc thái và ví dụ. Kết quả không ghi đè nghĩa trong sổ; muốn dùng thì bạn tự sửa mục từ.'),
+      aiButton('Nhờ AI giải thích từ này', `/api/ai/items/${id}/explain`, explainView)),
     d.lessons.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Xuất hiện trong bài'), h('ul', null, d.lessons.map((l) => h('li', null, l.title)))),
     h('div', { class: 'card' }, h('h2', null, 'Lịch sử trả lời'),
       d.history.length ? h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Thời điểm', 'Kỹ năng', 'Kết quả', 'Loại lượt'].map((x) => h('th', null, x)))),
@@ -870,16 +926,29 @@ async function pageMistakes(_, query) {
 }
 
 // ---------- AI ----------
-function pageTutor() {
-  return h('section', null, h('h1', null, 'Giáo viên AI'),
-    h('div', { class: 'card warn' }, h('h2', null, 'Chưa kết nối dịch vụ AI'),
-      h('p', null, 'Chức năng này thuộc bước 4 của giai đoạn 1 và cần khóa API đặt ở máy chủ (biến môi trường). Hiện chưa có cấu hình nên không có câu trả lời AI nào được hiển thị.'),
-      h('p', null, 'Bài học, ôn tập và sổ lỗi sai vẫn hoạt động đầy đủ khi không có AI.')),
-    h('div', { class: 'card' }, h('h3', null, 'Khi được cấu hình sẽ làm'), h('ul', null,
-      h('li', null, 'Giải thích từ/câu trong bài bằng tiếng Việt; sửa câu/bản dịch ngắn, chỉ rõ chỗ sửa, ví dụ và một câu luyện lại.'),
-      h('li', null, 'Chấp nhận nhiều đáp án hợp lý; đánh dấu khi chưa chắc.'),
-      h('li', null, 'Không tự sửa điểm hay lịch ôn qua chat; lưu kiến thức mới chỉ khi bạn chọn.'),
-      h('li', null, 'Lỗi AI không làm mất bài viết và không tính là trả lời sai.'))));
+async function pageTutor() {
+  let st = null;
+  try { st = await api('/api/ai/status'); } catch (e) { st = { error: e.status === 404 ? 'Bản thử trong trình duyệt không có AI. Hãy chạy bản máy chủ (npm start).' : e.message }; }
+  const body = st.error
+    ? h('div', { class: 'card warn' }, h('h2', null, 'AI chưa khả dụng'), h('p', null, st.error))
+    : st.configured
+      ? h('div', { class: 'card soft' }, h('h2', null, 'Đã kết nối AI'),
+          h('p', null, `Mô hình: ${st.model}. Hôm nay đã dùng ${st.used_today}/${st.daily_limit} lượt.`),
+          h('p', { class: 'small' }, 'Hết hạn mức thì bài học và phần ôn vẫn dùng bình thường.'))
+      : h('div', { class: 'card warn' }, h('h2', null, 'Chưa cấu hình khóa AI'),
+          h('p', null, 'Đặt biến môi trường ANTHROPIC_API_KEY trên máy chủ rồi khởi động lại. Khóa không bao giờ được lưu trong trình duyệt.'),
+          h('p', { class: 'small' }, 'Bài học, ôn tập và sổ lỗi sai vẫn hoạt động đầy đủ khi không có AI.'));
+  return h('section', null, h('h1', null, 'Giáo viên AI'), body,
+    h('div', { class: 'card' }, h('h2', null, 'Hiện có'), h('ul', null,
+      h('li', null, 'Giải thích mục từ: mở một từ trong Sổ từ rồi bấm “Nhờ AI giải thích từ này”.'),
+      h('li', null, 'Nhận xét bài viết tự do: sau khi lưu bài trong phiên học, bấm “Nhờ AI nhận xét bài viết”.'))),
+    h('div', { class: 'card' }, h('h2', null, 'Giới hạn đã đặt'), h('ul', { class: 'small' },
+      h('li', null, 'Mọi kết quả AI đều có nhãn “AI tạo, có thể sai” và mức tự tin; bạn báo được “góp ý chưa phù hợp”.'),
+      h('li', null, 'AI không sửa điểm, không đổi lịch ôn, không tự thêm từ vào sổ.'),
+      h('li', null, 'Lỗi AI không làm mất bài viết và không bị tính là trả lời sai.'),
+      h('li', null, 'Chỉ gửi đi nội dung của mục từ hoặc bài viết liên quan, không gửi toàn bộ lịch sử học.'),
+      h('li', null, 'Giải thích mục từ được lưu lại dùng chung; hỏi lại cùng từ không gọi AI lần nữa.'))),
+    notImplemented('Hỏi đáp tự do, đóng vai hội thoại, luyện phỏng vấn, sinh bài theo điểm yếu', 'Giai đoạn 2 của đặc tả.'));
 }
 
 // ---------- Kế hoạch ----------
@@ -985,7 +1054,9 @@ async function pageSettings() {
     h('div', { class: 'card' }, h('h2', null, 'Tài khoản'), h('p', null, `Đăng nhập: ${state.user.email}`),
       h('button', { class: 'btn secondary', type: 'button', onclick: async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => {}); state.user = null; state.settings = null; go('#/login'); } }, 'Đăng xuất')),
     notImplemented('Xuất / khôi phục dữ liệu (JSON)', 'Bước 3 của giai đoạn 1. Hiện dữ liệu nằm trong cơ sở dữ liệu máy chủ; sao lưu tạm bằng cách sao chép file cơ sở dữ liệu (xem README).'),
-    notImplemented('Kết nối AI', 'Bước 4. Khóa API sẽ đặt ở biến môi trường máy chủ, không lưu trong trình duyệt.'),
+    h('div', { class: 'card' }, h('h2', null, 'Kết nối AI'),
+      h('p', { class: 'small' }, 'Khóa đặt ở biến môi trường ANTHROPIC_API_KEY trên máy chủ, không lưu trong trình duyệt và không nằm trong bản xuất dữ liệu. Hạn mức mỗi ngày đặt bằng AI_DAILY_LIMIT.'),
+      h('a', { href: '#/tutor' }, 'Xem trạng thái kết nối và hạn mức')),
     h('div', { class: 'card' }, h('h3', null, 'Âm thanh'), h('p', { class: 'small' }, 'Nút “Giọng máy” dùng giọng đọc có sẵn của trình duyệt/thiết bị (TTS), không phải audio gốc; chất lượng tùy thiết bị. Chưa có tệp audio, ghi âm hay chấm phát âm.')),
     h('div', { class: 'card warn' }, h('h2', null, 'Xóa toàn bộ tiến độ học'),
       h('p', { class: 'small' }, 'Xóa lượt trả lời, thẻ ôn, lịch sử ôn, sổ lỗi sai và phiên học của tài khoản này. Giữ tài khoản, cài đặt, học liệu và ghi chú. Không hoàn tác được.'),

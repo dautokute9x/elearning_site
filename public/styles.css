@@ -210,3 +210,5 @@ details > summary { cursor: pointer; font-weight: 750; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
   .btn:hover, .btn:active, .chip:hover, label.option:hover { translate: none; }
 }
+.ai-corrections table { min-width: 30rem; }
+.ai-corrections td:nth-child(-n+2) { overflow-wrap: normal; }

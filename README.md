@@ -6,7 +6,7 @@ Website học ngoại ngữ cá nhân (Nhật · Anh · Trung), giải thích b�
 
 ## Chạy
 
-Cần Node.js ≥ 22.9 (dùng `node:sqlite` có sẵn). Máy chủ không có gói phụ thuộc ngoài; `npm install` chỉ cần cho bản thử Netlify (sql.js).
+Cần Node.js ≥ 22.9 (dùng `node:sqlite` có sẵn). Chạy `npm install` trước lần đầu: máy chủ dùng `@anthropic-ai/sdk` cho phần AI (bước 4), bản thử Netlify dùng `sql.js`.
 
 ```bash
 npm start
@@ -48,6 +48,8 @@ server/
   time.js      múi giờ, "ngày học" (bắt đầu 04:00 giờ địa phương)
   study.js     dựng hàng đợi phiên theo ngân sách phút, chấm, kích hoạt thẻ, lịch ôn, sổ lỗi sai
   stats.js     Dashboard, tiến độ, kế hoạch, danh sách bài, sổ lỗi sai
+  ai.js        lớp gọi Claude: prompt, schema, kiểm tra đầu ra, cache, hạn mức (chỉ chạy trên Node)
+  ai-routes.js API cần AI, đăng ký riêng ở app.js nên bản thử trình duyệt không có
   items.js     sổ từ: tìm/lọc/phân trang, thêm/sửa, ghi chú, hàng học mới
   settings.js  cài đặt và giá trị mặc định
 public/        giao diện một trang (HTML/CSS/JS thuần, không bước build)
@@ -69,6 +71,7 @@ test/          node:test — lịch ôn, múi giờ, API end-to-end với đồn
 - Dashboard / Tiến độ / Kế hoạch dùng số liệu thật: phút học (chỉ khi tab hiện + có thao tác), thẻ đến hạn/quá hạn, số mục ≠ số thẻ, tỷ lệ đúng có mẫu số, tự đánh giá tách riêng, điểm yếu chỉ khi ≥10 câu được chấm, đếm ngược chỉ khi có ngày thi, dự báo 7 ngày.
 - Nhập CSV UTF-8 (`#/import`): kiểm tra dòng lỗi (tải báo cáo lỗi), trùng trong tệp, thiếu cách đọc, từ cùng mặt chữ khác cách đọc/khác nghĩa (không tự gộp), xem trước rồi mới lưu. Nhập lại cùng tệp không nhân đôi; cập nhật giữ ID và tiến độ; `sense_key` giữ liên kết kể cả khi bạn đã sửa nghĩa. Nhập không tạo thẻ ôn. Thử với 8.000 dòng giả lập.
 - Nghĩa có `meaning_source=ai` hiện nhãn "Nghĩa AI soạn, chưa kiểm tra"; sửa nghĩa trong mục từ sẽ bỏ nhãn.
+- **AI (bước 4)**, khi máy chủ có `ANTHROPIC_API_KEY`: giải thích mục từ (Sổ từ → mở một từ) và nhận xét bài viết tự do (sau khi lưu bài trong phiên học). Đầu ra JSON có schema, kiểm tra trước khi hiển thị; mọi kết quả gắn nhãn "AI tạo, có thể sai" + mức tự tin, có nút "Góp ý chưa phù hợp". AI không sửa điểm, không đổi lịch ôn, không tự thêm từ vào sổ. Lỗi AI không làm mất bài viết và không tính là trả lời sai. Giải thích mục từ được cache dùng chung theo nội dung + phiên bản prompt + mô hình; hạn mức mỗi ngày theo tài khoản.
 - Xóa toàn bộ tiến độ (gõ "XÓA TIẾN ĐỘ").
 - Giọng đọc máy của trình duyệt (gắn nhãn "Giọng máy", không tự phát).
 
@@ -78,15 +81,16 @@ test/          node:test — lịch ôn, múi giờ, API end-to-end với đồn
 |---|---|
 | Nhập Excel .xlsx trực tiếp, bước ghép cột tùy chỉnh | Chưa làm — hiện nhận CSV UTF-8 đúng tên cột (Excel: Lưu thành → CSV UTF-8) |
 | Xuất/khôi phục JSON | Bước 3 — chưa làm |
-| AI giải thích/sửa câu, chấm câu tự viết | Bước 4 — cần cấu hình dịch vụ AI (khóa ở biến môi trường) |
 | Ngữ pháp, đọc hiểu N1, dán bài báo, nghe, dịch, IPA/HSK chuyên sâu, ghi âm, kiểm tra tuần/tháng | Giai đoạn 2–3 — giao diện chỉ ghi "Chưa triển khai" |
 | Lịch tháng, nhắc học | Chưa làm |
+| AI Tutor hỏi đáp tự do, đóng vai, sinh bài theo điểm yếu | Giai đoạn 2 — chưa làm |
 | Đổi mật khẩu, xóa tài khoản | Chưa làm |
 | Phát hiện sửa đồng thời trên hai thiết bị (ngoài phiên học) | Chưa làm — ghi chú/sửa từ: lần lưu sau ghi đè |
 
 ## Mặc định tự chọn (chưa được người dùng xác nhận)
 
-- Công nghệ: Node.js thuần + SQLite có sẵn trong Node, giao diện JS thuần — chạy được không cần cài gói.
+- Công nghệ: Node.js + SQLite có sẵn trong Node, giao diện JS thuần, không có bước build.
+- AI: mô hình `claude-opus-5-5` qua `@anthropic-ai/sdk`, effort `low`, `max_tokens` 1500, hạn mức 50 lượt/ngày/tài khoản. Kết quả nhận xét bài viết lưu theo lượt trả lời; hỏi lại cùng bài thì trả kết quả đã lưu.
 - "Ngày học" bắt đầu 04:00 theo múi giờ hồ sơ; thẻ hẹn theo ngày đến hạn lúc 04:00 của ngày đó. Thời gian một phiên tính vào ngày học lúc bắt đầu phiên.
 - Ước tính thời gian: ôn 0,5 phút/thẻ; câu hỏi 1 phút; câu tự viết 2 phút; phần đọc bài 2 phút.
 - Câu sai quay lại sau 3 câu khác. Ngừng tính giờ sau 2 phút không thao tác.
