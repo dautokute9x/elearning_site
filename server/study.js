@@ -48,7 +48,7 @@ export function resolveQuestion(db, userId, key) {
     key, id: null, version: item.version, type: 'recall', skill: m[2], category: reading ? 'reading' : 'vocab', item, language: item.language,
     prompt: reading ? 'Cách đọc của từ này là gì? Hãy tự nhớ trước rồi mới xem đáp án.' : 'Nghĩa của từ này là gì? Hãy tự nhớ trước rồi mới xem đáp án.',
     options: null,
-    answer: reading ? item.reading : item.meaning_vi,
+    answer: reading ? item.reading : item.meaning_vi + (item.meaning_source === 'ai' ? ' (nghĩa do AI soạn, chưa kiểm tra)' : ''),
     explanation: [reading ? `Nghĩa: ${item.meaning_vi}` : item.reading ? `Cách đọc: ${item.reading}` : '', item.nuance].filter(Boolean).join(' · '),
     samples: null,
     context: item.example ? { text: item.example, reading: null, vi: item.example_vi } : null,

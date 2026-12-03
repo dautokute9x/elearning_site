@@ -176,6 +176,8 @@ export const MIGRATIONS = [
     UNIQUE (user_id, question_key)
   );
   `,
+  // 2: nguồn của nghĩa tiếng Việt. NULL = theo học liệu/người học; 'ai' = AI soạn, chưa kiểm tra
+  `ALTER TABLE items ADD COLUMN meaning_source TEXT CHECK (meaning_source IN ('ai'));`,
 ];
 
 export function tx(db, fn) {

@@ -100,6 +100,13 @@ function speakButton(text, lang) {
     onclick: () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = LANG[lang].tts; speechSynthesis.speak(u); },
   }, icon(ICONS.speaker), 'Giọng máy');
 }
+const aiBadge = () => h('span', { class: 'badge coral', title: 'Nghĩa do AI soạn, chưa được kiểm tra. Sửa nghĩa trong mục từ để bỏ nhãn này.' }, 'Nghĩa AI soạn, chưa kiểm tra');
+function download(name, text) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })), download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = (v) => { const t = v == null ? '' : String(v); return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+const toCsv = (rows) => '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 function sourceBadge(sourceType) {
   return sourceType === 'sample' ? h('span', { class: 'badge warn', title: 'Dữ liệu minh họa tự biên soạn, không phải nội dung giáo trình' }, 'Mẫu tự biên soạn')
     : sourceType === 'user' ? h('span', { class: 'badge' }, 'Của tôi') : h('span', { class: 'badge gray' }, sourceType);
@@ -183,7 +190,7 @@ function markNav(path) {
 const ROUTES = [
   [/^#\/$/, pageDashboard], [/^#\/login$/, pageLogin], [/^#\/menu$/, pageMenu],
   [/^#\/lang\/(ja|en|zh)$/, pageLanguage], [/^#\/session\/([0-9a-f-]{36})$/, pageSession],
-  [/^#\/review$/, pageReview], [/^#\/notebook$/, pageNotebook], [/^#\/notebook\/new$/, pageItemForm],
+  [/^#\/review$/, pageReview], [/^#\/import$/, pageImport], [/^#\/notebook$/, pageNotebook], [/^#\/notebook\/new$/, pageItemForm],
   [/^#\/notebook\/([\w-]+)\/edit$/, pageItemForm], [/^#\/notebook\/([\w-]+)$/, pageItem],
   [/^#\/mistakes$/, pageMistakes], [/^#\/tutor$/, pageTutor], [/^#\/planner$/, pagePlanner],
   [/^#\/progress$/, pageProgress], [/^#\/settings$/, pageSettings],
@@ -702,11 +709,11 @@ async function pageNotebook(_, query) {
     form,
     h('p', { class: 'small' }, `${res.total} mục, trang ${res.page}/${pages}`),
     res.items.length ? h('ul', { class: 'list card' }, res.items.map((i) => h('li', null, h('a', { href: `#/notebook/${i.id}` },
-      h('div', { class: 'spread' }, h('span', null, h('strong', { lang: LANG[i.language].tag }, i.term), i.reading ? h('span', { class: 'reading', lang: LANG[i.language].tag }, `  ${i.reading}`) : (i.language !== 'en' && h('span', { class: 'badge coral' }, 'thiếu cách đọc'))), h('span', { class: 'row' }, status(i), sourceBadge(i.source_type))),
+      h('div', { class: 'spread' }, h('span', null, h('strong', { lang: LANG[i.language].tag }, i.term), i.reading ? h('span', { class: 'reading', lang: LANG[i.language].tag }, `  ${i.reading}`) : (i.language !== 'en' && h('span', { class: 'badge coral' }, 'thiếu cách đọc'))), h('span', { class: 'row' }, status(i), sourceBadge(i.source_type), i.meaning_source === 'ai' && aiBadge())),
       h('div', { class: 'small muted' }, `${LANG[i.language].short}: ${i.meaning_vi}${i.topic ? ` (${i.topic})` : ''}`)))))
       : h('p', { class: 'card muted' }, 'Không có mục nào khớp bộ lọc.'),
     pages > 1 && h('div', { class: 'row' }, res.page > 1 && h('a', { class: 'btn secondary', href: pageLink(res.page - 1) }, 'Trang trước'), res.page < pages && h('a', { class: 'btn secondary', href: pageLink(res.page + 1) }, 'Trang sau')),
-    notImplemented('Nhập CSV / Excel (.xlsx)', 'Bước 3: ghép cột → kiểm tra dòng lỗi/trùng → xem trước → xác nhận. Cột lõi: language, term, reading, meaning_vi.'));
+    h('div', { class: 'card soft' }, h('p', null, 'Có danh sách từ trong tệp CSV? '), h('a', { href: '#/import' }, 'Nhập từ tệp CSV')));
 }
 
 async function pageItem([, id]) {
@@ -724,7 +731,7 @@ async function pageItem([, id]) {
     h('div', { class: 'row' }, h('h1', { lang: lt, class: 'term' }, i.term), speakButton(i.term, i.language), sourceBadge(i.source_type)),
     h('div', { class: 'card' }, h('dl', { class: 'fields' },
       field(i.language === 'en' ? 'Phiên âm (IPA)' : i.language === 'zh' ? 'Pinyin' : 'Cách đọc', i.reading || (i.language === 'en' ? '' : 'Chưa có — cần bổ sung'), lt),
-      field('Nghĩa tiếng Việt', i.meaning_vi), field('Từ loại', i.part_of_speech), field('Chủ đề', i.topic), field('Sắc thái', i.nuance),
+      [h('dt', null, 'Nghĩa tiếng Việt'), h('dd', null, i.meaning_vi, ' ', i.meaning_source === 'ai' && aiBadge())], field('Từ loại', i.part_of_speech), field('Chủ đề', i.topic), field('Sắc thái', i.nuance),
       field('Cụm hay gặp', i.collocations, lt), field('Ví dụ', i.example, lt), field('Dịch ví dụ', i.example_vi),
       field('Cấp độ', i.level ? `${i.level}${i.level_scheme ? ` (${i.level_scheme})` : ''}` : 'Chưa có nguồn cấp độ'),
       field('Nguồn', [i.source_title, i.source_locator].filter(Boolean).join(', ')), field('Phiên bản nội dung', String(i.version))),
@@ -767,6 +774,74 @@ async function pageItemForm(match) {
   h('p', { class: 'hint' }, 'Thiếu cách đọc thì để trống — mục sẽ hiện “cần bổ sung”, hệ thống không tự đoán. Sửa từ/cách đọc/nghĩa sẽ tăng phiên bản nội dung; lịch sử cũ vẫn giữ bản chụp lúc làm.'),
   status, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, id ? 'Lưu thay đổi' : 'Thêm vào sổ'), h('a', { class: 'btn ghost', href: id ? `#/notebook/${id}` : '#/notebook' }, 'Hủy')));
   return h('section', null, h('h1', null, id ? 'Sửa mục từ' : 'Thêm từ vào sổ'), form);
+}
+
+// ---------- Nhập CSV ----------
+const IMPORT_STATUS = { new: 'Mục mới', new_sense: 'Nghĩa mới của từ đã có (không tự gộp)', update: 'Cập nhật mục đã có', unchanged: 'Đã có, giống hệt', exists_sample: 'Đã có trong dữ liệu mẫu', dup_in_file: 'Trùng trong tệp (giữ dòng đầu)' };
+function pageImport() {
+  let text = null;
+  let fileName = '';
+  const fileInput = h('input', { type: 'file', id: 'csv-file', accept: '.csv,text/csv' });
+  const update = h('input', { type: 'checkbox', id: 'csv-update', checked: true });
+  const out = h('div', { 'aria-live': 'polite' });
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    out.replaceChildren();
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { out.replaceChildren(errorBox(new Error('Tệp quá lớn (tối đa 8 MB). Hãy chia thành nhiều tệp.'))); return; }
+    if (!/\.csv$/i.test(f.name)) { out.replaceChildren(errorBox(new Error('Hiện chỉ nhận tệp .csv (UTF-8). Với Excel: Tệp → Lưu thành → CSV UTF-8.'))); return; }
+    fileName = f.name;
+    text = await f.text();
+    out.replaceChildren(h('p', { class: 'loading' }, 'Đang kiểm tra…'));
+    try { out.replaceChildren(previewView(await api('/api/import/preview', { method: 'POST', body: { text } }))); }
+    catch (e) { out.replaceChildren(errorBox(e)); }
+  });
+  function previewView(p) {
+    const c = p.counts;
+    const toAdd = c.new + c.new_sense;
+    const go = h('button', { class: 'btn big', type: 'button', disabled: !toAdd && !c.update, onclick: async () => {
+      go.disabled = true;
+      try {
+        const r = await api('/api/import/commit', { method: 'POST', body: { text, update: update.checked } });
+        out.replaceChildren(h('div', { class: 'card soft', role: 'status' }, h('h2', null, 'Đã nhập xong'),
+          h('p', null, `Thêm ${r.inserted} mục, cập nhật ${r.updated} mục, bỏ qua ${r.skipped} dòng, ${r.errors} dòng lỗi không nhập.`),
+          r.needs_reading > 0 && h('p', null, `${r.needs_reading} mục thiếu cách đọc, đã đánh dấu “thiếu cách đọc” trong sổ.`),
+          h('p', { class: 'small' }, 'Từ mới chỉ nằm trong sổ, chưa tạo lịch ôn. Chọn “Đưa vào hàng học mới” ở từng mục để bắt đầu học.'),
+          h('a', { class: 'btn', href: '#/notebook?source=user' }, 'Mở sổ từ')));
+        text = null; fileInput.value = '';
+      } catch (e) { go.disabled = false; out.append(errorBox(e)); }
+    } }, `Xác nhận nhập ${toAdd} mục mới${update.checked && c.update ? ` và cập nhật ${c.update}` : ''}`);
+    update.onchange = () => { go.textContent = `Xác nhận nhập ${toAdd} mục mới${update.checked && c.update ? ` và cập nhật ${c.update}` : ''}`; };
+    const rowsTable = (rows) => h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Dòng', 'Từ', 'Cách đọc', 'Nghĩa'].map((x) => h('th', null, x)))),
+      h('tbody', null, rows.map((r) => h('tr', null, h('td', null, String(r.line)), h('td', { lang: LANG[r.language]?.tag }, r.term), h('td', { lang: LANG[r.language]?.tag }, r.reading ?? '—'), h('td', null, r.meaning_vi))))));
+    return h('div', null,
+      h('div', { class: 'card' }, h('h2', null, `Xem trước: ${fileName}`),
+        h('p', null, `${p.total} dòng dữ liệu. Cột nhận: ${p.columns.join(', ')}.`),
+        p.ignored_columns.length > 0 && h('p', { class: 'small muted' }, `Cột bỏ qua (không nhận diện): ${p.ignored_columns.join(', ')}.`),
+        h('div', { class: 'table-wrap' }, h('table', null, h('tbody', null,
+          Object.entries(IMPORT_STATUS).map(([k, label]) => h('tr', null, h('td', null, label), h('td', null, String(c[k])))),
+          h('tr', null, h('td', null, 'Dòng lỗi (không nhập)'), h('td', null, String(c.error))),
+          h('tr', null, h('td', null, 'Thiếu cách đọc (vẫn nhập, đánh dấu cần bổ sung)'), h('td', null, String(c.needs_reading))),
+          h('tr', null, h('td', null, 'Nghĩa ghi nguồn AI soạn (sẽ gắn nhãn)'), h('td', null, String(c.ai_meaning)))))),
+        c.error > 0 && h('div', null, h('h3', null, 'Dòng lỗi'), h('ul', { class: 'small' }, p.errors.slice(0, 20).map((e) => h('li', null, `Dòng ${e.line}${e.term ? ` (${e.term})` : ''}: ${e.message}`))),
+          h('button', { class: 'btn secondary sm', type: 'button', onclick: () => download('bao-cao-loi-nhap.csv', toCsv([['line', 'term', 'message'], ...p.errors.map((e) => [e.line, e.term, e.message])])) }, 'Tải báo cáo lỗi (CSV)')),
+        p.samples.new_sense.length > 0 && h('details', null, h('summary', null, 'Nghĩa mới của từ đã có — xem lại'), rowsTable(p.samples.new_sense)),
+        p.samples.new.length > 0 && h('details', null, h('summary', null, 'Ví dụ mục mới'), rowsTable(p.samples.new)),
+        h('label', { class: 'check', for: 'csv-update' }, update, 'Cập nhật mục đã có khi thông tin phụ khác (giữ nguyên ID, nghĩa và tiến độ học)'),
+        go));
+  }
+  const template = [['language', 'term', 'reading', 'meaning_vi', 'part_of_speech', 'topic', 'example', 'example_vi', 'level', 'level_scheme', 'sense_key', 'source_title', 'source_locator', 'meaning_source', 'notes'],
+    ['ja', '講じる', 'こうじる', 'Thực hiện hoặc áp dụng biện pháp', 'động từ', 'Công việc', '対策を講じる。', 'Thực hiện biện pháp đối phó.', '', '', '', 'Ví dụ tự biên soạn', '', '', ''],
+    ['en', 'family', '/ˈfæm.əl.i/', 'Gia đình', 'danh từ', 'Đời sống', '', '', '', '', '', 'Ví dụ tự biên soạn', '', '', ''],
+    ['zh', '今天', 'jīntiān', 'Hôm nay', 'danh từ', 'Đời sống', '', '', '', '', '', 'Ví dụ tự biên soạn', '', '', '']];
+  return h('section', null, h('a', { href: '#/notebook', class: 'small' }, 'Quay lại sổ từ'), h('h1', null, 'Nhập từ tệp CSV'),
+    h('div', { class: 'card' },
+      h('p', null, 'Tệp CSV mã UTF-8, dòng đầu là tên cột. Bắt buộc: language (ja, en, zh), term, meaning_vi. Nên có reading; thiếu thì vẫn nhập và đánh dấu cần bổ sung, hệ thống không tự đoán.'),
+      h('p', { class: 'small muted' }, 'Tùy chọn: part_of_speech, topic, example, example_vi, level, level_scheme, sense_key (mã phân biệt nghĩa, giúp nhập lại khớp đúng mục), source_title, source_locator, meaning_source (ghi “ai” nếu nghĩa do AI soạn), notes (ghi chú cá nhân).'),
+      h('button', { class: 'btn secondary sm', type: 'button', onclick: () => download('mau-nhap-tu-vung.csv', toCsv(template)) }, 'Tải tệp mẫu'),
+      h('label', { for: 'csv-file' }, 'Chọn tệp CSV'), fileInput,
+      h('p', { class: 'hint' }, 'Bước tiếp theo là xem trước; chưa có gì được lưu cho đến khi bạn bấm xác nhận. Nhập lại cùng tệp không tạo bản trùng. Excel (.xlsx) chưa hỗ trợ trực tiếp: hãy lưu thành CSV UTF-8.')),
+    out);
 }
 
 // ---------- Sổ lỗi sai ----------

@@ -67,6 +67,8 @@ test/          node:test — lịch ôn, múi giờ, API end-to-end với đồn
 - Sổ lỗi sai: tự lưu, đếm lần sai, mới → đang luyện → đã cải thiện (3 lần đúng trong ≥2 ngày học), mở lại khi sai lại; luyện lại một lỗi hoặc tất cả.
 - Sổ từ: tìm kiếm, lọc ngôn ngữ/chủ đề/trạng thái/nguồn, phân trang 50 mục, xem chi tiết + thẻ theo kỹ năng + lịch sử, ghi chú riêng, thêm/sửa từ của mình (giữ ID, tăng phiên bản khi đổi từ/cách đọc/nghĩa), "Đưa vào hàng học mới".
 - Dashboard / Tiến độ / Kế hoạch dùng số liệu thật: phút học (chỉ khi tab hiện + có thao tác), thẻ đến hạn/quá hạn, số mục ≠ số thẻ, tỷ lệ đúng có mẫu số, tự đánh giá tách riêng, điểm yếu chỉ khi ≥10 câu được chấm, đếm ngược chỉ khi có ngày thi, dự báo 7 ngày.
+- Nhập CSV UTF-8 (`#/import`): kiểm tra dòng lỗi (tải báo cáo lỗi), trùng trong tệp, thiếu cách đọc, từ cùng mặt chữ khác cách đọc/khác nghĩa (không tự gộp), xem trước rồi mới lưu. Nhập lại cùng tệp không nhân đôi; cập nhật giữ ID và tiến độ; `sense_key` giữ liên kết kể cả khi bạn đã sửa nghĩa. Nhập không tạo thẻ ôn. Thử với 8.000 dòng giả lập.
+- Nghĩa có `meaning_source=ai` hiện nhãn "Nghĩa AI soạn, chưa kiểm tra"; sửa nghĩa trong mục từ sẽ bỏ nhãn.
 - Xóa toàn bộ tiến độ (gõ "XÓA TIẾN ĐỘ").
 - Giọng đọc máy của trình duyệt (gắn nhãn "Giọng máy", không tự phát).
 
@@ -74,7 +76,7 @@ test/          node:test — lịch ôn, múi giờ, API end-to-end với đồn
 
 | Phần | Trạng thái |
 |---|---|
-| Nhập CSV/Excel, mẫu cột, báo cáo dòng lỗi, gộp trùng | Bước 3 — chưa làm |
+| Nhập Excel .xlsx trực tiếp, bước ghép cột tùy chỉnh | Chưa làm — hiện nhận CSV UTF-8 đúng tên cột (Excel: Lưu thành → CSV UTF-8) |
 | Xuất/khôi phục JSON | Bước 3 — chưa làm |
 | AI giải thích/sửa câu, chấm câu tự viết | Bước 4 — cần cấu hình dịch vụ AI (khóa ở biến môi trường) |
 | Ngữ pháp, đọc hiểu N1, dán bài báo, nghe, dịch, IPA/HSK chuyên sâu, ghi âm, kiểm tra tuần/tháng | Giai đoạn 2–3 — giao diện chỉ ghi "Chưa triển khai" |
@@ -99,6 +101,10 @@ test/          node:test — lịch ôn, múi giờ, API end-to-end với đồn
 Theo bộ quy tắc thiết kế [Hallmark](https://github.com/Nutlope/hallmark) (theme **Hum**, áp dụng cho màn hình ứng dụng, mức *restyle*: giữ bố cục, đổi hệ màu/chữ/nút). Giấy kem có hạt, mực xanh đen, vàng lê cho hành động chính, xanh dương cho liên kết và focus, san hô cho lỗi/cảnh báo, mint cho tăng trưởng. Mọi màu đi qua token ở `:root` trong `public/styles.css`.
 
 Font: Nunito (giấy phép SIL OFL, `public/fonts/OFL-Nunito.txt`), tự lưu trong repo (chỉ subset Latin + tiếng Việt), thay cho Chillax của theme vì Chillax không có dấu tiếng Việt. Chữ Nhật/Trung dùng font hệ thống.
+
+## Học liệu từ giáo trình
+
+Nội dung trích từ giáo trình có bản quyền **không đưa vào repo** (repo đang công khai). Tệp CSV trích ra nằm trong `private-data/` (đã có trong `.gitignore`) và được nhập vào tài khoản qua `#/import`.
 
 ## Dữ liệu mẫu
 

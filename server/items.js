@@ -4,7 +4,7 @@ import { getItem } from './study.js';
 import { isRecallEstimated } from './srs.js';
 
 export const PAGE_SIZE = 50;
-const TEXT_FIELDS = { term: 200, reading: 200, meaning_vi: 500, part_of_speech: 60, topic: 80, nuance: 1000, collocations: 1000, example: 1000, example_vi: 1000, source_title: 200, source_locator: 200 };
+export const TEXT_FIELDS = { term: 200, reading: 200, meaning_vi: 500, part_of_speech: 60, topic: 80, nuance: 1000, collocations: 1000, example: 1000, example_vi: 1000, source_title: 200, source_locator: 200 };
 const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
 
 export function listItems(db, userId, query) {
@@ -27,7 +27,7 @@ export function listItems(db, userId, query) {
   // shortcut: truy vấn LIKE quét toàn bảng; đủ nhanh cho ~10.000 mục, cần FTS nếu học liệu lớn hơn nhiều.
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const total = db.prepare(`SELECT COUNT(*) AS n ${base}`).get(...args).n;
-  const rows = db.prepare(`SELECT i.id, i.language, i.term, i.reading, i.meaning_vi, i.topic, i.source_type, i.card_count, i.queued_at, i.note ${base}
+  const rows = db.prepare(`SELECT i.id, i.language, i.term, i.reading, i.meaning_vi, i.topic, i.source_type, i.meaning_source, i.card_count, i.queued_at, i.note ${base}
     ORDER BY i.language, i.created_at, i.id LIMIT ? OFFSET ?`).all(...args, PAGE_SIZE, (page - 1) * PAGE_SIZE);
   return { total, page, page_size: PAGE_SIZE, items: rows };
 }
@@ -84,6 +84,7 @@ export function updateItem(db, userId, id, body, now) {
   // Đổi nội dung dùng để kiểm tra → tăng phiên bản; lượt làm cũ vẫn giữ bản chụp câu hỏi lúc làm. ID và tiến độ giữ nguyên.
   const significant = ['term', 'reading', 'meaning_vi'].some((k) => k in f && f[k] !== item[k]);
   const version = item.version + (significant ? 1 : 0);
+  if ('meaning_vi' in f && f.meaning_vi !== item.meaning_vi) f.meaning_source = null; // người học đã sửa nghĩa
   const keys = Object.keys(f);
   db.prepare(`UPDATE items SET ${keys.map((k) => `${k} = ?`).join(', ')}, version = ?, updated_at = ? WHERE id = ? AND owner_id = ?`)
     .run(...keys.map((k) => f[k]), version, now, id, userId);

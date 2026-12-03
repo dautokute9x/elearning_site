@@ -132,7 +132,7 @@ export function createApp({ dbPath = ':memory:', now = Date.now, allowRegistrati
     if (method !== 'GET' && !String(req.headers['content-type'] ?? '').startsWith('application/json')) throw new HttpError(415, 'Yêu cầu phải gửi dạng application/json');
     const user = currentUser(req);
     if (!opts.public && !user) throw new HttpError(401, 'Cần đăng nhập');
-    const body = method === 'GET' ? {} : await readJson(req);
+    const body = method === 'GET' ? {} : await readJson(req, opts.bodyLimit);
     const query = Object.fromEntries(url.searchParams);
     const ctx = { user, params, query, body, req };
     const out = method === 'GET' ? handler(ctx) : tx(db, () => handler(ctx));

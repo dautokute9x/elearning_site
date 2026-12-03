@@ -3,6 +3,7 @@ import { readSettings, validateSettings } from './settings.js';
 import * as study from './study.js';
 import * as stats from './stats.js';
 import * as items from './items.js';
+import { previewCsv, commitCsv, MAX_CSV_BYTES } from './importer.js';
 
 // Các API học tập dùng chung cho máy chủ Node (app.js) và bản thử chạy trong trình duyệt (demo/demo.js).
 // [method, pattern, handler, options]. Handler nhận ({ user, params, query, body }) và trả object JSON.
@@ -40,6 +41,8 @@ export function appRoutes(db, now) {
     ['POST', /^\/api\/attempts\/(?<id>[0-9a-f-]{36})\/rating$/, ({ user, params, body }) => study.adjustRating(db, user.id, params.id, body.rating)],
 
     ['GET', '/api/items', ({ user, query }) => items.listItems(db, user.id, query)],
+    ['POST', '/api/import/preview', ({ user, body }) => previewCsv(db, user.id, body.text), { bodyLimit: MAX_CSV_BYTES + 65536 }],
+    ['POST', '/api/import/commit', ({ user, body }) => commitCsv(db, user.id, body.text, { update: body.update !== false }, now()), { bodyLimit: MAX_CSV_BYTES + 65536 }],
     ['GET', '/api/topics', ({ user }) => items.topics(db, user.id)],
     ['POST', '/api/items', ({ user, body }) => ({ status: 201, body: items.createItem(db, user.id, body, now()) })],
     ['GET', /^\/api\/items\/(?<id>[\w-]{1,64})$/, ({ user, params }) => items.itemDetail(db, user.id, params.id)],
