@@ -179,7 +179,6 @@ function durationPicker(initial, onChange) {
   let value = initial;
   const chips = DURATIONS.map((m) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(m === value), onclick: () => set(m) }, `${m} phút`));
   const custom = h('input', { type: 'number', min: 1, max: 180, inputMode: 'numeric', placeholder: 'Tùy chỉnh', 'aria-label': 'Số phút tùy chỉnh', class: 'custom-min' });
-  custom.style.maxWidth = '130px';
   custom.addEventListener('change', () => { const v = Number(custom.value); if (Number.isInteger(v) && v >= 1 && v <= 180) set(v, true); });
   function set(m, fromCustom) {
     value = m;
@@ -187,13 +186,13 @@ function durationPicker(initial, onChange) {
     if (!fromCustom) custom.value = '';
     onChange(m);
   }
-  return { el: h('div', { class: 'chips', role: 'group', 'aria-label': 'Thời lượng' }, chips, custom), get value() { return value; } };
+  return { el: h('div', { class: 'chips picker dur', role: 'group', 'aria-label': 'Thời lượng' }, chips, custom), get value() { return value; } };
 }
 function langPicker(initial, onChange, { withMix = true } = {}) {
   let value = initial;
   const codes = withMix ? ['ja', 'en', 'zh', 'mix'] : ['ja', 'en', 'zh'];
   const chips = codes.map((c) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(c === value), onclick: () => { value = c; chips.forEach((x, i) => x.setAttribute('aria-pressed', String(codes[i] === c))); onChange(c); } }, LANG[c].name));
-  return { el: h('div', { class: 'chips', role: 'group', 'aria-label': 'Ngôn ngữ' }, chips), get value() { return value; } };
+  return { el: h('div', { class: `chips picker ${withMix ? 'lang4' : 'lang3'}`, role: 'group', 'aria-label': 'Ngôn ngữ' }, chips), get value() { return value; } };
 }
 function previewText(p, mode) {
   const s = p.summary;
@@ -218,16 +217,26 @@ const ICONS = {
   mistake: 'M12 3l9 16H3zM12 10v4M12 17v.5',
   menu: 'M4 6h16M4 12h16M4 18h16',
   speaker: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
+  spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z',
+  calendar: 'M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14H4zM4 10h16M8 3v4M16 3v4',
+  chart: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6A7 7 0 0 0 19 12z',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  pause: 'M9 5v14M15 5v14',
+  stop: 'M6 6h12v12H6z',
 };
+const GLYPH = { ja: 'あ', en: 'A', zh: '中', mix: '∞' };
+const langDot = (l) => h('span', { class: `lang-dot ${l}`, 'aria-hidden': 'true' }, GLYPH[l]);
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.append(p); return s; };
 const NAV = [
-  ['Học', [['#/', 'Hôm nay'], ['#/lang/ja', 'Tiếng Nhật'], ['#/lang/en', 'Tiếng Anh'], ['#/lang/zh', 'Tiếng Trung'], ['#/review', 'Ôn tập']]],
-  ['Sổ tay', [['#/notebook', 'Sổ từ'], ['#/mistakes', 'Sổ lỗi sai'], ['#/tutor', 'Giáo viên AI']]],
-  ['Theo dõi', [['#/planner', 'Kế hoạch'], ['#/progress', 'Tiến độ'], ['#/settings', 'Cài đặt']]],
+  ['Học', [['#/', 'Hôm nay', 'home'], ['#/lang/ja', 'Tiếng Nhật', 'ja'], ['#/lang/en', 'Tiếng Anh', 'en'], ['#/lang/zh', 'Tiếng Trung', 'zh'], ['#/review', 'Ôn tập', 'review']]],
+  ['Sổ tay', [['#/notebook', 'Sổ từ', 'book'], ['#/mistakes', 'Sổ lỗi sai', 'mistake'], ['#/tutor', 'Giáo viên AI', 'spark']]],
+  ['Theo dõi', [['#/planner', 'Kế hoạch', 'calendar'], ['#/progress', 'Tiến độ', 'chart'], ['#/settings', 'Cài đặt', 'gear']]],
 ];
+const navLink = ([href, label, ic]) => h('a', { href }, GLYPH[ic] ? langDot(ic) : icon(ICONS[ic]), h('span', null, label));
 const BOTTOM = [['#/', 'Hôm nay', 'home'], ['#/review', 'Ôn tập', 'review'], ['#/notebook', 'Sổ từ', 'book'], ['#/mistakes', 'Lỗi sai', 'mistake'], ['#/menu', 'Menu', 'menu']];
 function buildNav() {
-  document.getElementById('side-nav').replaceChildren(...NAV.flatMap(([group, links]) => [h('div', { class: 'nav-group' }, group), ...links.map(([href, label]) => h('a', { href }, label))]));
+  document.getElementById('side-nav').replaceChildren(...NAV.flatMap(([group, links]) => [h('div', { class: 'nav-group' }, group), ...links.map(navLink)]));
   document.getElementById('bottom-nav').replaceChildren(...BOTTOM.map(([href, label, ic]) => h('a', { href }, icon(ICONS[ic]), h('span', null, label))));
 }
 function markNav(path) {
@@ -270,6 +279,7 @@ async function render() {
     if (state.user && path === '#/login') return go('#/');
     if (state.user && !state.settings) { state.settings = await api('/api/settings'); applySettings(); }
     document.body.classList.toggle('no-nav', !state.user);
+    document.body.classList.toggle('in-session', path.startsWith('#/session/')); // học tập trung: ẩn thanh điều hướng dưới
     const route = ROUTES.find(([re]) => re.test(path)) ?? [/^/, pageNotFound];
     const node = await route[1](path.match(route[0]), query);
     if (token !== renderToken) return;
@@ -323,7 +333,7 @@ function pageLogin() {
 
 function pageMenu() {
   return h('section', null, h('h1', null, 'Menu'),
-    ...NAV.map(([group, links]) => h('div', { class: 'card' }, h('h2', null, group), h('div', { class: 'menu-list' }, links.map(([href, label]) => h('a', { href }, label))))));
+    ...NAV.map(([group, links]) => h('div', { class: 'card' }, h('h2', null, group), h('div', { class: 'menu-list' }, links.map(navLink)))));
 }
 
 // ---------- Hôm nay ----------
@@ -344,10 +354,11 @@ async function pageDashboard() {
   refreshPreview();
 
   const hero = h('div', { class: 'card hero' },
-    h('h2', null, 'Bắt đầu học'),
-    h('p', null, `Gợi ý hôm nay: ${LANG[d.suggested_language].name} (theo tỷ trọng tuần). Bạn có thể đổi.`),
-    h('p', { class: 'small' }, 'Ngôn ngữ'), lp.el,
-    h('p', { class: 'small' }, 'Thời lượng'), dp.el,
+    h('div', { class: 'hero-head' }, langDot(d.suggested_language), h('div', null,
+      h('h2', null, 'Bắt đầu học'),
+      h('p', { class: 'small' }, `Gợi ý hôm nay: ${LANG[d.suggested_language].name} (theo tỷ trọng tuần). Bạn có thể đổi.`))),
+    h('p', { class: 'pick-label' }, 'Ngôn ngữ'), lp.el,
+    h('p', { class: 'pick-label' }, 'Thời lượng'), dp.el,
     h('div', { class: 'preview' }, previewEl),
     h('button', { class: 'btn big block', type: 'button', onclick: () => startSession({ mode: 'plan', language: lang, minutes }, statusEl) }, 'Bắt đầu học'),
     statusEl);
@@ -361,25 +372,30 @@ async function pageDashboard() {
     ? h('p', null, `Ngày thi ${d.exam.name || ''} (${d.exam.date}) đã qua. Hệ thống không suy ra kết quả thi; bạn có thể cập nhật ngày thi mới trong Cài đặt.`)
     : h('p', null, h('strong', null, `Còn ${d.exam.days_left} ngày`), ` đến ${d.exam.name || 'kỳ thi'} (${d.exam.date}, do bạn nhập).`));
 
-  const stats = h('div', { class: 'grid' },
-    stat(`${d.minutes_today}/${d.daily_target}`, 'phút đã học hôm nay / mục tiêu'),
-    stat(d.due.due_now, `thẻ đến hạn ngay${d.due.overdue ? ` (trong đó ${d.due.overdue} quá hạn từ trước hôm nay)` : ''}`),
-    stat(d.due.later_today, 'thẻ sẽ đến hạn thêm trong ngày học hôm nay'),
-    stat(d.open_mistakes, 'lỗi sai đang mở'));
+  const today = stat(`${d.minutes_today}/${d.daily_target}`, 'phút đã học hôm nay / mục tiêu', 'clock');
+  const meter = h('div', { class: 'meter', 'aria-hidden': 'true' }, h('div'));
+  meter.firstChild.style.width = `${Math.min(100, (d.minutes_today / Math.max(1, d.daily_target)) * 100)}%`;
+  today.append(meter);
+  const stats = h('div', { class: 'grid stats' }, today,
+    stat(d.due.due_now, `thẻ đến hạn ngay${d.due.overdue ? ` (trong đó ${d.due.overdue} quá hạn từ trước hôm nay)` : ''}`, 'review'),
+    stat(d.due.later_today, 'thẻ sẽ đến hạn thêm trong ngày học hôm nay', 'calendar'),
+    stat(d.open_mistakes, 'lỗi sai đang mở', 'mistake'));
 
-  const week = h('div', { class: 'card' }, h('h2', null, 'Tuần này'), weekBars(d.week.days),
+  const week = h('div', { class: 'card' }, h('h2', null, 'Tuần này'), weekBars(d.week.days, d.today),
     h('p', { class: 'muted small' }, `${d.week.days.filter((x) => x.studied).length} ngày có học trong tuần. Ngày nghỉ và ngày bận không bị tính là “bỏ lỡ”.`));
 
   const langs = h('div', { class: 'grid wide' }, ['ja', 'en', 'zh'].map((l) => {
     const x = d.languages[l];
     const rec = Object.entries(x.recall_estimated);
-    return h('div', { class: 'card' },
-      h('div', { class: 'spread' }, h('h3', null, LANG[l].name), h('a', { href: `#/lang/${l}`, class: 'small' }, 'Mở')),
-      h('p', null, `Trong sổ: ${x.library} mục`, x.library_sample ? ` (${x.library_sample} mục mẫu)` : ''),
-      l === 'ja' && h('p', { class: 'muted small' }, `Mục tiêu quản lý: 8.000 từ — hiện có ${x.library} mục trong sổ. Đây là dung lượng mục tiêu, không phải số từ đã có hay đã nhớ.`),
-      h('p', null, `Đã tiếp xúc: ${x.touched}, Đang học (có thẻ ôn): ${x.learning}`),
-      h('p', { class: 'small' }, 'Ước tính nhớ được: ', rec.length ? rec.map(([k, n]) => `${SKILL[k] ?? k} ${n}`).join(', ') : 'chưa có'),
-      h('p', { class: 'small muted' }, `Đến hạn: ${d.due.by_language[l].due_now}, Tổng thẻ: ${d.due.by_language[l].cards}`));
+    const row = (k, v) => [h('dt', null, k), h('dd', null, String(v))];
+    return h('a', { class: 'card lang-card', href: `#/lang/${l}` },
+      h('div', { class: 'hero-head' }, langDot(l), h('h3', null, LANG[l].name)),
+      h('dl', { class: 'mini' },
+        row('Trong sổ', `${x.library} mục${x.library_sample ? ` (${x.library_sample} mẫu)` : ''}`),
+        row('Đã tiếp xúc', x.touched), row('Đang học (có thẻ ôn)', x.learning),
+        row('Đến hạn / tổng thẻ', `${d.due.by_language[l].due_now} / ${d.due.by_language[l].cards}`),
+        row('Ước tính nhớ được', rec.length ? rec.map(([k, n]) => `${SKILL[k] ?? k} ${n}`).join(', ') : 'chưa có')),
+      l === 'ja' && h('p', { class: 'hint' }, `Mục tiêu quản lý: 8.000 từ — hiện có ${x.library} mục trong sổ. Đây là dung lượng mục tiêu, không phải số từ đã có hay đã nhớ.`));
   }));
 
   const weak = h('div', { class: 'card' }, h('h2', null, 'Điểm cần luyện'),
@@ -390,19 +406,23 @@ async function pageDashboard() {
     h('a', { href: '#/mistakes' }, 'Mở sổ lỗi sai'));
 
   return h('section', null,
-    h('div', { class: 'spread' }, h('h1', null, 'Hôm nay'), h('span', { class: 'muted small' }, `Ngày học ${fmtDay(d.today)} (${s.timezone})`)),
+    h('div', { class: 'page-head' }, h('div', null, h('p', { class: 'muted small' }, greeting(s.timezone)), h('h1', null, 'Hôm nay')), h('span', { class: 'badge gray' }, `Ngày học ${fmtDay(d.today)} (${s.timezone})`)),
     d.is_rest_day && h('p', { class: 'card soft' }, 'Hôm nay là ngày nghỉ theo kế hoạch của bạn. Học thêm nếu bạn muốn — không có áp lực.'),
     exam, cont, hero, stats, week, langs, weak,
     h('p', { class: 'hint' }, `“Ước tính nhớ được”: ${d.recall_rule}`));
 }
-function stat(num, lbl) { return h('div', { class: 'stat' }, h('div', { class: 'num' }, String(num)), h('div', { class: 'lbl' }, lbl)); }
-function weekBars(days) {
+function stat(num, lbl, ic) { return h('div', { class: 'stat' }, ic && h('span', { class: 'stat-ic' }, icon(ICONS[ic])), h('div', { class: 'num' }, String(num)), h('div', { class: 'lbl' }, lbl)); }
+function greeting(tz) {
+  const hr = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date()));
+  return hr < 11 ? 'Chào buổi sáng' : hr < 14 ? 'Chào buổi trưa' : hr < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+}
+function weekBars(days, today) {
   const max = Math.max(30, ...days.map((x) => x.minutes));
   const rest = state.settings.rest_days;
   return h('div', null,
     h('div', { class: 'bars week', role: 'img', 'aria-label': days.map((x, i) => `${WEEKDAYS[i]}: ${x.minutes} phút`).join(', ') },
-      days.map((x) => { const b = h('div', { class: x.minutes ? 'bar' : 'bar zero', title: `${fmtDay(x.day)}: ${x.minutes} phút` }); b.style.height = `${Math.max(2, (x.minutes / max) * 100)}%`; return b; })),
-    h('div', { class: 'bar-labels week', 'aria-hidden': 'true' }, days.map((x, i) => h('div', null, `${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][i]}${rest.includes(i) ? ' nghỉ' : ''}`, h('br'), `${x.minutes}′`))));
+      days.map((x) => { const b = h('div', { class: x.minutes ? 'bar' : 'bar zero' }); b.style.height = `${Math.max(2, (x.minutes / max) * 100)}%`; return h('div', { class: x.day === today ? 'track today' : 'track', title: `${fmtDay(x.day)}: ${x.minutes} phút` }, b); })),
+    h('div', { class: 'bar-labels week', 'aria-hidden': 'true' }, days.map((x, i) => h('div', { class: x.day === today ? 'today' : null }, `${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][i]}${rest.includes(i) ? ' nghỉ' : ''}`, h('br'), `${x.minutes}′`))));
 }
 
 // ---------- Phiên học ----------
@@ -482,8 +502,8 @@ async function pageSession([, sid]) {
         h('span', { class: 'row' }, h('span', null, `Bước ${Math.min(s.position + 1, s.total)}/${s.total}`), h('span', null, timerEl, timerNote))),
       bar,
       view.step && h('div', { class: 'row', style: null },
-        h('button', { class: 'btn ghost sm', type: 'button', onclick: togglePause }, s.status === 'paused' ? 'Tiếp tục' : 'Tạm dừng'),
-        h('button', { class: 'btn ghost sm', type: 'button', onclick: endEarly }, 'Kết thúc sớm')),
+        h('button', { class: 'btn secondary sm', type: 'button', onclick: togglePause }, icon(ICONS[s.status === 'paused' ? 'review' : 'pause']), s.status === 'paused' ? 'Tiếp tục' : 'Tạm dừng'),
+        h('button', { class: 'btn secondary sm', type: 'button', onclick: endEarly }, icon(ICONS.stop), 'Kết thúc sớm')),
       budgetNote);
   }
 
@@ -564,7 +584,7 @@ async function pageSession([, sid]) {
       } },
       h('fieldset', null, h('legend', null, q.prompt),
         h('div', { class: 'options' }, q.options.map((o, i) => h('label', { class: 'option', 'data-i': i }, h('input', { type: 'radio', name, value: i, onchange: () => { check.disabled = false; } }), h('span', { lang: optLang }, o))))),
-      h('div', { class: 'row' }, check, skipBtn));
+      h('div', { class: 'row actions' }, check, skipBtn));
       area.append(form);
     } else if (q.type === 'recall') {
       const ta = h('textarea', { id: `ans-${step.index}`, lang: q.skill === 'reading' ? LANG[lang]?.tag : 'vi', placeholder: 'Viết ra điều bạn nhớ (không bắt buộc)' });
@@ -582,7 +602,7 @@ async function pageSession([, sid]) {
           rateBox.querySelector('button').focus();
         } catch (e) { revealBtn.disabled = false; statusEl.replaceChildren(errorBox(e)); }
       } }, 'Hiện đáp án');
-      area.append(h('label', { for: ta.id }, q.prompt), ta, h('div', { class: 'row' }, revealBtn, skipBtn));
+      area.append(h('label', { for: ta.id }, q.prompt), ta, h('div', { class: 'row actions' }, revealBtn, skipBtn));
     } else {
       const ta = h('textarea', { id: `ans-${step.index}`, lang: LANG[lang]?.tag, rows: 4 });
       ta.value = store.get(draftKey) ?? '';
@@ -593,7 +613,7 @@ async function pageSession([, sid]) {
       } }, 'Lưu bài viết');
       area.append(h('label', { for: ta.id }, q.prompt), ta,
         h('p', { class: 'hint' }, 'Bài viết được lưu vào lịch sử; bản nháp tự lưu trên trình duyệt này đến khi bạn bấm lưu. Sau khi lưu, bạn xem câu mẫu và có thể nhờ AI nhận xét (nếu máy chủ đã cấu hình khóa AI). Câu này không tính vào lịch ôn.'),
-        h('div', { class: 'row' }, save, skipBtn));
+        h('div', { class: 'row actions' }, save, skipBtn));
     }
 
     const [kindLabel, kindHint] = KIND[step.kind];
@@ -747,12 +767,12 @@ async function pageNotebook(_, query) {
     go(`#/notebook${next.toString() ? '?' + next : ''}`);
   } },
   h('label', { for: 'f-q' }, 'Tìm từ, cách đọc hoặc nghĩa'), h('input', { type: 'search', id: 'f-q', name: 'q', value: query.q ?? '' }),
-  h('div', { class: 'form-grid' },
+  h('details', { class: 'filters', open: ['language', 'topic', 'status', 'source'].some((k) => query[k]) }, h('summary', null, 'Bộ lọc: ngôn ngữ, chủ đề, trạng thái'), h('div', { class: 'form-grid' },
     sel('language', 'Ngôn ngữ', [['', 'Tất cả'], ['ja', 'Tiếng Nhật'], ['en', 'Tiếng Anh'], ['zh', 'Tiếng Trung']]),
     sel('topic', 'Chủ đề', [['', 'Tất cả'], ...topics.map((x) => [x, x])]),
     sel('status', 'Trạng thái', [['', 'Tất cả'], ['not_started', 'Chưa học'], ['queued', 'Chờ học'], ['learning', 'Đang học (có thẻ ôn)']]),
-    sel('source', 'Nguồn', [['', 'Tất cả'], ['sample', 'Mẫu tự biên soạn'], ['user', 'Của tôi']])),
-  h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, 'Lọc'), h('a', { class: 'btn ghost', href: '#/notebook' }, 'Xóa lọc')));
+    sel('source', 'Nguồn', [['', 'Tất cả'], ['sample', 'Mẫu tự biên soạn'], ['user', 'Của tôi']]))),
+  h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, 'Tìm'), h('a', { class: 'btn ghost', href: '#/notebook' }, 'Xóa lọc')));
   const pages = Math.max(1, Math.ceil(res.total / res.page_size));
   const pageLink = (p) => { const x = new URLSearchParams(query); x.set('page', p); return `#/notebook?${x}`; };
   const status = (i) => i.card_count ? h('span', { class: 'badge' }, 'Đang học') : i.queued_at ? h('span', { class: 'badge coral' }, 'Chờ học') : h('span', { class: 'badge gray' }, 'Chưa học');
