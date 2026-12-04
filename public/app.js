@@ -90,9 +90,6 @@ const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 function errorBox(err, retry) {
   return h('div', { class: 'card warn', role: 'alert' }, h('p', { class: 'error' }, err.message || String(err)), retry && h('button', { class: 'btn secondary', type: 'button', onclick: retry }, 'Thử lại'));
 }
-function notImplemented(title, detail) {
-  return h('div', { class: 'card' }, h('div', { class: 'spread' }, h('h3', null, title), h('span', { class: 'badge gray' }, 'Chưa triển khai')), detail && h('p', { class: 'muted small' }, detail));
-}
 function speakButton(text, lang) {
   if (!('speechSynthesis' in window) || !LANG[lang]?.tts) return null;
   return h('button', {
@@ -688,28 +685,6 @@ async function pageSession([, sid]) {
 }
 
 // ---------- Ngôn ngữ ----------
-const MODULES = {
-  ja: [
-    ['Từ vựng & kanji theo ngữ cảnh', 'ok', 'Bài mẫu + sổ từ + lịch ôn. Nhập 8.000 từ từ tài liệu của bạn: bước 3 (CSV/Excel).'],
-    ['Ngữ pháp N5–N1 (ưu tiên N2–N1)', 'todo', 'Giai đoạn 2.'],
-    ['Đọc hiểu 短文・中文・長文・統合理解・主張理解・情報検索', 'todo', 'Giai đoạn 2. Bài do AI/tự biên soạn sẽ ghi “bài luyện mô phỏng”.'],
-    ['Dán bài báo', 'todo', 'Giai đoạn 2, cần kết nối AI.'],
-    ['Nghe hiểu 課題理解・ポイント理解・概要理解・即時応答・統合理解', 'todo', 'Giai đoạn 2, cần tệp audio hoặc TTS có nhãn.'],
-    ['Luyện dịch Nhật–Việt / Việt–Nhật, email công việc', 'todo', 'Giai đoạn 2, cần kết nối AI để góp ý.'],
-  ],
-  en: [
-    ['IPA đi cùng từ và câu dễ dùng', 'ok', 'Có 1 bài mẫu. Phiên âm mặc định: giọng Mỹ (General American).'],
-    ['Ngữ pháp cơ bản', 'todo', 'Giai đoạn 2.'],
-    ['Giao tiếp đời sống, ghi âm/nghe lại', 'todo', 'Giai đoạn 2. Ghi âm cần quyền micro; chưa có chấm phát âm.'],
-    ['Tiếng Anh thương mại, xuất nhập khẩu', 'todo', 'Giai đoạn 3, sau nền tảng; cần nguồn kiểm chứng.'],
-  ],
-  zh: [
-    ['Ôn từ HSK 1–2 theo ngữ cảnh, Pinyin có dấu', 'ok', 'Có 1 bài mẫu (chưa đối chiếu phiên bản HSK).'],
-    ['Bài kiểm tra lại HSK 1–2', 'todo', 'Giai đoạn 2. Không phải chứng nhận trình độ.'],
-    ['Thanh điệu, nghe, hội thoại, miêu tả hình ảnh', 'todo', 'Giai đoạn 2.'],
-    ['HSK 3, hướng dẫn viết chữ Hán', 'todo', 'Giai đoạn 3; thứ tự nét chỉ khi có nguồn dữ liệu phù hợp.'],
-  ],
-};
 async function pageLanguage([, l]) {
   const lessons = await api(`/api/lessons?language=${l}`);
   const statusEl = h('div');
@@ -725,8 +700,6 @@ async function pageLanguage([, l]) {
         h('p', { class: 'small muted' }, `${x.level ? x.level + '. ' : ''}Khoảng ${x.est_minutes} phút, ${x.done}/${x.questions} câu đã làm. `, sourceBadge(x.source_type))))))
         : h('p', { class: 'muted' }, 'Chưa có bài học cho ngôn ngữ này.'),
       h('p', { class: 'hint' }, 'Phiên học tự chọn bài theo thứ tự và thời gian bạn có; bài dài được chia, phần còn lại học ở phiên sau.')),
-    h('div', { class: 'card' }, h('h2', null, 'Các phần của học viện'),
-      h('ul', { class: 'list status-list' }, MODULES[l].map(([name, st, note]) => h('li', null, h('div', { class: 'spread' }, h('span', null, name), h('span', { class: st === 'ok' ? 'badge' : 'badge gray' }, st === 'ok' ? 'Đang hoạt động (cơ bản)' : 'Chưa triển khai')), h('p', { class: 'small muted' }, note))))),
     h('a', { href: `#/notebook?language=${l}` }, `Xem sổ từ ${LANG[l].name.toLowerCase()}`));
 }
 
@@ -967,8 +940,7 @@ async function pageTutor() {
       h('li', null, 'AI không sửa điểm, không đổi lịch ôn, không tự thêm từ vào sổ.'),
       h('li', null, 'Lỗi AI không làm mất bài viết và không bị tính là trả lời sai.'),
       h('li', null, 'Chỉ gửi đi nội dung của mục từ hoặc bài viết liên quan, không gửi toàn bộ lịch sử học.'),
-      h('li', null, 'Giải thích mục từ được lưu lại dùng chung; hỏi lại cùng từ không gọi AI lần nữa.'))),
-    notImplemented('Hỏi đáp tự do, đóng vai hội thoại, luyện phỏng vấn, sinh bài theo điểm yếu', 'Giai đoạn 2 của đặc tả.'));
+      h('li', null, 'Giải thích mục từ được lưu lại dùng chung; hỏi lại cùng từ không gọi AI lần nữa.'))));
 }
 
 // ---------- Kế hoạch ----------
@@ -990,8 +962,7 @@ async function pagePlanner() {
     h('div', { class: 'card' }, h('h2', null, 'Lượng ôn'),
       p.due_now ? h('p', null, `Đang có ${p.due_now} thẻ đến hạn (≈ ${p.review_minutes_needed} phút ôn)${p.overdue ? `, trong đó ${p.overdue} thẻ quá hạn từ trước hôm nay` : ''}. Với ${s.daily_minutes} phút/ngày, khoảng ${p.backlog_days} ngày học để ôn hết. Hạn ôn gốc được giữ nguyên để không che giấu phần quá hạn; mỗi phiên chỉ lấy phần vừa thời gian.`)
         : h('p', null, 'Hiện không có thẻ đến hạn.'),
-      h('ul', { class: 'list' }, p.forecast.map((f, i) => h('li', null, h('div', { class: 'li spread' }, h('span', null, i === 0 ? 'Hôm nay' : WEEKDAYS[(new Date(f.day + 'T00:00:00Z').getUTCDay() + 6) % 7], ` ${fmtDay(f.day)}`, f.rest ? ', nghỉ' : ''), h('span', null, `${f.due} thẻ đến hạn`)))))),
-    notImplemented('Lịch tháng và tự điều chỉnh kế hoạch theo lịch bận', 'Hiện có: lịch tuần, dự báo 7 ngày và ước tính số ngày xử lý phần đến hạn.'));
+      h('ul', { class: 'list' }, p.forecast.map((f, i) => h('li', null, h('div', { class: 'li spread' }, h('span', null, i === 0 ? 'Hôm nay' : WEEKDAYS[(new Date(f.day + 'T00:00:00Z').getUTCDay() + 6) % 7], ` ${fmtDay(f.day)}`, f.rest ? ', nghỉ' : ''), h('span', null, `${f.due} thẻ đến hạn`)))))));
 }
 
 // ---------- Tiến độ ----------

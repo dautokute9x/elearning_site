@@ -248,7 +248,6 @@ th { color: var(--color-muted); font-weight: 700; }
 dl.fields { display: grid; grid-template-columns: minmax(110px, 30%) minmax(0, 1fr); gap: 8px 14px; margin: 0; }
 dl.fields dt { color: var(--color-muted); }
 dl.fields dd { margin: 0; overflow-wrap: anywhere; }
-.status-list li { padding: 10px 0; }
 details > summary { cursor: pointer; font-weight: 750; }
 .filters { margin: 12px 0 4px; }
 .filters > summary { padding: 10px 0; color: var(--color-ink-2); }
