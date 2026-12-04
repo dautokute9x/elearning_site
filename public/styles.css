@@ -257,8 +257,6 @@ details > summary { cursor: pointer; font-weight: 750; }
 .loading { padding: 40px 0; text-align: center; color: var(--color-muted); }
 .skip-link { position: absolute; left: -999px; top: 8px; background: var(--color-card); padding: 8px 12px; z-index: 30; }
 .skip-link:focus { left: 8px; }
-.demo-banner { background: var(--color-accent-soft); color: var(--color-ink); border-bottom: 1px solid var(--color-accent-deep); padding: 8px 16px; font-size: .9rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.demo-banner button { font: inherit; font-weight: 700; min-height: 36px; padding: 4px 14px; border-radius: var(--radius-pill); border: 1px solid var(--color-coral-ink); background: var(--color-card); color: var(--color-coral-ink); cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; }

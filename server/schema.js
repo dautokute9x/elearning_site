@@ -213,7 +213,7 @@ export function tx(db, fn) {
   }
 }
 
-// Chạy migration còn thiếu và nạp/cập nhật dữ liệu mẫu. Dùng chung cho node:sqlite và sql.js (trình duyệt).
+// Chạy migration còn thiếu và nạp/cập nhật dữ liệu mẫu.
 export function migrate(db) {
   const current = db.prepare('PRAGMA user_version').get().user_version;
   for (let v = current; v < MIGRATIONS.length; v++) {

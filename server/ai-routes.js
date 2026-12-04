@@ -1,5 +1,4 @@
-// Các API cần kết nối AI. Chỉ đăng ký ở máy chủ Node (app.js), không nằm trong routes.js dùng chung
-// với bản thử chạy trong trình duyệt — bản thử không có khóa và trả 404 cho các đường dẫn này.
+// Các API cần kết nối AI. Handler bất đồng bộ nên app.js đăng ký riêng, chạy ngoài transaction.
 import { aiStatus, explainItem, feedbackOnAttempt, rateResult } from './ai.js';
 
 export function aiRoutes(db, now) {

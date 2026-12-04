@@ -134,8 +134,7 @@ function aiButton(label, path, render, { cls = 'btn secondary sm' } = {}) {
       out.replaceChildren(...[render(r), r.cached && h('p', { class: 'hint' }, 'Kết quả đã lưu trước đó, không gọi lại AI.')].filter(Boolean));
     } catch (e) {
       btn.disabled = false;
-      const hint = e.code === 'ai_unconfigured' ? 'Máy chủ chưa có khóa AI. Mọi phần khác vẫn dùng bình thường.'
-        : e.status === 404 ? 'Bản thử trong trình duyệt không có AI. Hãy chạy bản máy chủ (npm start) với khóa AI.' : null;
+      const hint = e.code === 'ai_unconfigured' ? 'Máy chủ chưa có khóa AI. Mọi phần khác vẫn dùng bình thường.' : null;
       out.replaceChildren(h('div', { class: 'card warn', role: 'alert' }, h('p', { class: 'error' }, hint ?? e.message), hint && h('p', { class: 'small' }, e.message)));
     }
   } }, label);
@@ -949,7 +948,7 @@ async function pageMistakes(_, query) {
 // ---------- AI ----------
 async function pageTutor() {
   let st = null;
-  try { st = await api('/api/ai/status'); } catch (e) { st = { error: e.status === 404 ? 'Bản thử trong trình duyệt không có AI. Hãy chạy bản máy chủ (npm start).' : e.message }; }
+  try { st = await api('/api/ai/status'); } catch (e) { st = { error: e.message }; }
   const body = st.error
     ? h('div', { class: 'card warn' }, h('h2', null, 'AI chưa khả dụng'), h('p', null, st.error))
     : st.configured

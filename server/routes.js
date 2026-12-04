@@ -5,7 +5,7 @@ import * as stats from './stats.js';
 import * as items from './items.js';
 import { previewCsv, commitCsv, MAX_CSV_BYTES } from './importer.js';
 
-// Các API học tập dùng chung cho máy chủ Node (app.js) và bản thử chạy trong trình duyệt (demo/demo.js).
+// Các API học tập (đồng bộ, app.js chạy mỗi yêu cầu ghi trong một transaction).
 // [method, pattern, handler, options]. Handler nhận ({ user, params, query, body }) và trả object JSON.
 export function appRoutes(db, now) {
   return [
