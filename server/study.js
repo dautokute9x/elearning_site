@@ -77,7 +77,7 @@ export function buildQueue(db, userId, { mode, language, minutes, mistakeIds }, 
   const fits = (m) => used + m <= minutes + 1e-9;
   const langs = language === 'mix' ? ['ja', 'en', 'zh'] : [language];
   const inLangs = `(${langs.map(() => '?').join(',')})`;
-  const summary = { reviews: 0, reviews_left: 0, new_items: 0, lessons: [], queued_items: 0, practice: 0, practice_left: 0 };
+  const summary = { reviews: 0, reviews_left: 0, new_items: 0, lessons: [], queued_items: 0, notebook_items: 0, practice: 0, practice_left: 0 };
 
   if (mode === 'practice') {
     let rows = db.prepare(`SELECT m.* FROM mistakes m LEFT JOIN items i ON i.id = m.item_id
@@ -148,6 +148,22 @@ export function buildQueue(db, userId, { mode, language, minutes, mistakeIds }, 
       used += EST_MIN.new;
       counted.add(item_id);
       summary.queued_items++;
+    }
+    // Còn chỗ thì lấy từ trong sổ chưa học: từ của người dùng trước, theo thứ tự nhập (rowid); bỏ từ trọng tâm của bài học.
+    if (counted.size < cap) {
+      const notebook = db.prepare(`SELECT i.id FROM items i WHERE (i.owner_id IS NULL OR i.owner_id = ?) AND i.language = ?
+        AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.user_id = ? AND c.item_id = i.id)
+        AND NOT EXISTS (SELECT 1 FROM user_items ui WHERE ui.user_id = ? AND ui.item_id = i.id AND ui.queued_at IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.focus_item_id = i.id)
+        ORDER BY i.source_type = 'sample', i.rowid LIMIT ?`).all(userId, lang, userId, userId, cap);
+      for (const { id } of notebook) {
+        if (counted.size >= cap || !fits(EST_MIN.new)) break;
+        if (counted.has(id)) continue;
+        steps.push({ t: 'new', key: `v:${id}:meaning`, item: id, skill: 'meaning' });
+        used += EST_MIN.new;
+        counted.add(id);
+        summary.notebook_items++;
+      }
     }
     summary.new_items = counted.size;
   }

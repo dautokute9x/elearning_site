@@ -201,6 +201,7 @@ function previewText(p, mode) {
   if (s.reviews) parts.push(`${s.reviews} thẻ ôn đến hạn`);
   for (const l of s.lessons) parts.push(`bài “${l.title}” (${l.questions} câu${l.remaining_after ? `, còn ${l.remaining_after} câu cho phiên sau` : ''})`);
   if (s.queued_items) parts.push(`${s.queued_items} từ bạn đã chọn học`);
+  if (s.notebook_items) parts.push(`${s.notebook_items} từ mới trong sổ`);
   if (s.practice) parts.push(`${s.practice} lỗi sai`);
   let text = `Phiên này: ${parts.join('; ')}. Khoảng ${p.est_minutes} phút.`;
   if (s.new_items) text += ` Từ mới: ${s.new_items}.`;

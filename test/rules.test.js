@@ -95,3 +95,32 @@ test('ước tính nhớ được: chỉ xét 3 lượt ôn gần nhất của t
   add('again', '2026-12-05', 5);
   assert.deepEqual(dashboard(db, userId, now).languages.ja.recall_estimated, {}, 'lượt quên mới nhất làm mất ước tính');
 });
+
+test('phiên học lấy thêm từ trong sổ theo thứ tự nhập, sau bài học và hàng chờ', async () => {
+  const { buildQueue } = await import('../server/study.js');
+  const { createItem } = await import('../server/items.js');
+  const { db, userId } = setup();
+  const now = zonedToUtc(2026, 12, 10, 20, 0, TZ);
+  const setCap = (en) => db.prepare('INSERT INTO settings (user_id, data, updated_at) VALUES (?, ?, 0) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data')
+    .run(userId, JSON.stringify({ new_per_session: { ja: 5, en, zh: 3 } }));
+  setCap(30);
+  const ids = ['w1', 'w2', 'w3', 'w4'].map((w) => createItem(db, userId, { language: 'en', term: w, meaning_vi: `nghĩa ${w}` }, now).id); // cùng now như nhập CSV
+  const focus = new Set(db.prepare('SELECT focus_item_id AS id FROM questions WHERE focus_item_id IS NOT NULL').all().map((r) => r.id));
+
+  let q = buildQueue(db, userId, { mode: 'plan', language: 'en', minutes: 60 }, now);
+  const fresh = q.steps.filter((s) => s.t === 'new').map((s) => s.item);
+  assert.deepEqual(fresh.slice(0, 4), ids, 'từ của người dùng trước, đúng thứ tự nhập');
+  assert.ok(fresh.slice(4).length > 0 && fresh.slice(4).every((id) => id.startsWith('sample-')), 'từ mẫu đứng sau');
+  assert.ok(fresh.every((id) => !focus.has(id)), 'không lặp từ trọng tâm của bài học');
+  assert.equal(q.summary.notebook_items, fresh.length);
+
+  setCap(2);
+  assert.equal(buildQueue(db, userId, { mode: 'plan', language: 'en', minutes: 60 }, now).summary.new_items, 2);
+
+  setCap(30);
+  const card = db.prepare("INSERT INTO cards (id, user_id, item_id, skill, step, due_at, scheduler, created_at, updated_at) VALUES (?, ?, ?, 'meaning', 1, ?, 'steps-v1', 0, 0)");
+  ids.slice(0, 3).forEach((id) => card.run(randomUUID(), userId, id, now - 1000));
+  q = buildQueue(db, userId, { mode: 'plan', language: 'en', minutes: 1 }, now);
+  assert.equal(q.summary.reviews_left, 1);
+  assert.equal(q.summary.notebook_items, 0, 'ôn còn tồn thì không thêm từ mới');
+});
