@@ -32,7 +32,9 @@ Biến môi trường (xem `.env.example`, tự đọc từ `.env` nếu có): `
 
 Triển khai: Netlify → Add new site → Import from GitHub → chọn repo và nhánh. Lệnh build và thư mục `dist` đã có sẵn trong `netlify.toml`.
 
-**Sao lưu tạm thời** (trước khi có chức năng xuất JSON ở bước 3): dừng máy chủ rồi sao chép `data/academy.db` (cùng `academy.db-wal` nếu có).
+**Sao lưu:** Cài đặt → "Tải bản sao lưu" (`GET /api/backup`) tải một tệp SQLite nhất quán, chụp bằng `VACUUM INTO` ngay cả khi máy chủ đang chạy. Tệp có hash mật khẩu, không có khóa AI.
+
+**Khôi phục:** dừng máy chủ → xóa `data/academy.db-wal` và `data/academy.db-shm` nếu có (nếu để lại, SQLite có thể áp nhật ký cũ lên tệp mới) → đổi tên tệp đã tải thành `data/academy.db` → bật lại.
 
 ## Cấu trúc
 

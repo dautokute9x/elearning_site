@@ -2,6 +2,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../server/app.js';
+import { openDb } from '../server/db.js';
+import { writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { zonedToUtc } from '../server/time.js';
 
 const TZ = 'Asia/Tokyo';
@@ -27,7 +31,8 @@ function client() {
     });
     const set = res.headers.get('set-cookie');
     if (set) cookie = set.split(';')[0];
-    return { status: res.status, body: await res.json() };
+    const json = res.headers.get('content-type')?.includes('json');
+    return { status: res.status, headers: res.headers, body: json ? await res.json() : Buffer.from(await res.arrayBuffer()) };
   };
 }
 
@@ -289,4 +294,20 @@ test('xóa tiến độ cần xác nhận cụ thể và chỉ tác động tài
   assert.equal((await A('GET', '/api/dashboard')).body.due.cards, 0);
   assert.equal((await A('GET', '/api/items/sample-ja-01')).body.note, 'Hay gặp trong email báo cáo', 'giữ ghi chú');
   assert.equal((await B('GET', `/api/sessions/${bSid}`)).status, 200);
+});
+
+test('sao lưu: tải được tệp SQLite đầy đủ, cần đăng nhập', async () => {
+  assert.equal((await client()('GET', '/api/backup')).status, 401);
+  const r = await A('GET', '/api/backup');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-disposition'), /attachment; filename="academy-\d{4}-\d{2}-\d{2}\.db"/);
+  assert.equal(r.body.subarray(0, 16).toString('latin1'), 'SQLite format 3\0');
+  const file = path.join(tmpdir(), `mla-backup-${randomUUID()}.db`);
+  writeFileSync(file, r.body);
+  try {
+    const copy = openDb(file);
+    assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM users').get().n, app.db.prepare('SELECT COUNT(*) AS n FROM users').get().n);
+    assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM attempts').get().n, app.db.prepare('SELECT COUNT(*) AS n FROM attempts').get().n);
+    copy.close();
+  } finally { for (const f of [file, `${file}-wal`, `${file}-shm`]) rmSync(f, { force: true }); }
 });

@@ -1,5 +1,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
@@ -123,6 +125,15 @@ export function createApp({ dbPath = ':memory:', now = Date.now, allowRegistrati
       return { body: { ok: true }, headers: { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0` } };
     }, { public: true }],
 
+    // Bản chụp nhất quán của cả cơ sở dữ liệu (có hash mật khẩu và hash phiên): chỉ dành cho chủ máy chủ.
+    ['GET', '/api/backup', () => {
+      const file = path.join(tmpdir(), `mla-backup-${randomUUID()}.db`);
+      try {
+        db.prepare('VACUUM INTO ?').run(file);
+        const day = new Date(now()).toISOString().slice(0, 10);
+        return { raw: readFileSync(file), headers: { 'Content-Type': 'application/vnd.sqlite3', 'Content-Disposition': `attachment; filename="academy-${day}.db"` } };
+      } finally { rmSync(file, { force: true }); }
+    }],
     ...appRoutes(db, now),
     // Gọi AI là thao tác chậm và bất đồng bộ: chạy ngoài transaction (ai.js tự ghi từng câu lệnh).
     ...aiRoutes(db, now).map(([m, p, h]) => [m, p, h, { async: true }]),
@@ -140,6 +151,10 @@ export function createApp({ dbPath = ':memory:', now = Date.now, allowRegistrati
     const query = Object.fromEntries(url.searchParams);
     const ctx = { user, params, query, body, req };
     const out = opts.async ? await handler(ctx) : method === 'GET' ? handler(ctx) : tx(db, () => handler(ctx));
+    if (out?.raw) {
+      res.writeHead(200, { 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...out.headers });
+      return res.end(out.raw);
+    }
     if (out && typeof out === 'object' && 'body' in out && ('headers' in out || 'status' in out)) send(res, out.status ?? 200, out.body, out.headers);
     else send(res, 200, out);
   }
