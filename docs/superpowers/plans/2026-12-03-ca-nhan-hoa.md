@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node.js ≥ 22.9, `node:sqlite`, `node:test`, DOM API thuần ở `public/app.js`.
 
-**Spec:** `MY_LANGUAGE_ACADEMY_PROMPT_DAY_DU.txt` (tệp đính kèm ở đầu cuộc trò chuyện; không nằm trong repo) + quyết định của người dùng ngày 2026-12-03: chỉ dùng cá nhân, bỏ bản thử Netlify, nơi chạy máy chủ chưa quyết.
+**Spec:** `MY_LANGUAGE_ACADEMY_PROMPT_DAY_DU.txt` (không nằm trong repo; mọi ràng buộc các task cần đã chép ở **Global Constraints** bên dưới — không cần mở tệp gốc) + quyết định của người dùng ngày 2026-12-03: chỉ dùng cá nhân, bỏ bản thử Netlify, nơi chạy máy chủ chưa quyết.
 
 ## Global Constraints
 
@@ -58,7 +58,7 @@ Không đề xuất: bỏ đăng nhập (máy chủ có thể lộ ra mạng), x
   - Ghi settings `{ new_per_session: { ja: 5, en: 30, zh: 3 } }` vào bảng `settings`.
   - `createItem` 4 từ tiếng Anh `w1..w4` theo thứ tự, cùng `now` (giống nhập CSV).
   - `buildQueue(db, userId, { mode: 'plan', language: 'en', minutes: 60 }, now)`.
-  - Assert: các bước `t === 'new'` có `item` theo đúng thứ tự `w1, w2, w3, w4`; `summary.notebook_items === 4`; không bước `new` nào có `item` là `focus_item_id` của câu hỏi bài học (`SELECT focus_item_id FROM questions`).
+  - Assert: 4 bước `t === 'new'` đầu tiên lấy từ sổ có `item` đúng thứ tự `w1, w2, w3, w4`; mọi bước `new` của mục mẫu (`source_type = 'sample'`, tiếng Anh có sẵn 7 mục không là trọng tâm bài học) đứng sau `w4`; không bước `new` nào có `item` là `focus_item_id` của câu hỏi bài học (`SELECT focus_item_id FROM questions`).
   - Assert giới hạn: đặt `en: 2` → tổng `summary.new_items === 2`.
   - Assert ôn tồn: chèn 3 thẻ `en` đến hạn (`due_at <= now`), gọi với `minutes: 1` (chỉ vừa 2 thẻ × 0,5 phút) để `reviews_left === 1` → `notebook_items === 0`.
 
@@ -119,7 +119,8 @@ Expected: tất cả PASS.
 ### Task 3: Bỏ bản thử Netlify
 
 **Files:**
-- Delete: `demo/` (`demo.js`, `_headers`), `scripts/build-demo.js`, `netlify.toml`
+- Delete: `demo/` (`demo.js`, `_headers`), `scripts/build-demo.js`, `netlify.toml`, thư mục `dist/` trên máy (`rm -rf dist`)
+- Modify: `public/styles.css` (bỏ hai quy tắc `.demo-banner`), `.gitignore` (bỏ dòng `dist/`)
 - Modify: `package.json` (bỏ `devDependencies.sql.js`, script `build:demo`), `package-lock.json` (`npm uninstall sql.js`)
 - Modify: `public/app.js` (`aiButton`: bỏ nhánh `e.status === 404 ? 'Bản thử trong trình duyệt...'`)
 - Modify: comment ở `server/routes.js:8`, `server/ai-routes.js:2`, `server/schema.js:216` (bỏ nhắc trình duyệt/sql.js)
@@ -131,7 +132,7 @@ Expected: tất cả PASS.
 - [ ] **Step 2: Sửa code/README như danh sách Files**
 - [ ] **Step 3: Kiểm tra không còn tham chiếu**
 
-Run: `grep -rn "sql.js\|build:demo\|demo/\|Netlify\|bản thử" --include=*.js --include=*.json --include=*.md . | grep -v node_modules | grep -v docs/`
+Run: `grep -rn "sql.js\|build:demo\|demo/\|demo-banner\|dist/\|Netlify\|bản thử" --include=*.js --include=*.json --include=*.md --include=*.css --include=.gitignore . | grep -v node_modules | grep -v docs/`
 Expected: không dòng nào.
 
 - [ ] **Step 4: Chạy test** — `npm test` → tất cả PASS.
